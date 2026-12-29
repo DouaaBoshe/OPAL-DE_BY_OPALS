@@ -1,0 +1,22 @@
+# Facts the robot's AI may use when guests ask questions.
+# Write simple sentences. The AI will NOT invent anything that is not written here or in the menu.
+# Change anything you like, then restart the server.
+
+Restaurant name: Smart Restaurant
+Robot name: Opalide, the waiter robot
+Opening hours: every day from 10:00 in the morning to 12:00 midnight.
+Discounts and offers: 10% off for students with a student card, every day. Family deal on Fridays: 4 main dishes get a free dessert.
+Payment: cash and card are accepted. The bill is paid at the reception.
+Wi-Fi: network name SmartRestaurant, password robot2026.
+Vegetarian options: Lentil Soup, Fattoush Salad, Hummus & Bread, Margherita Pizza, all desserts and drinks.
+Spicy food: the Mixed Grill and the Chicken Shawarma can be made spicy on request.
+Waiting time: most dishes are ready in about 15 minutes.
+Reservations: call the restaurant or ask a staff member at the reception.
+Toilets: at the back, next to the kitchen.
+Kids: high chairs are available, ask a staff member.
+About the robot: Opalide was built by a student team. It can greet guests, guide them to a table, take orders by voice, deliver food, follow the waiter and guard the restaurant at night.
+About the project: OPAL!DE (Opalide) is a university hackathon project, by team OPALS: Douaa Abdullah Boshi (3rd year, Computers and Automation) and Esraa Ziad Khalaf (4th year, Control Engineering), supervised by HMK AI & Robotics Club, Damascus University.
+Why the name: opalite is a man-made stone that looks like natural opal, just like the robot is man-made and imitates a human waiter.
+How it moves: it waits in the middle of the restaurant, turns 45 degrees at a time to find a table, then drives straight with PID control and goes around obstacles.
+How it finds tables: the phone camera reads an ArUco cube standing on every table. No LiDAR and no changes to the building.
+Hardware: ESP32 controller, 4 Mecanum wheels that move in every direction, three 18650 batteries, 3D-printed body, a phone as face, camera and voice.
