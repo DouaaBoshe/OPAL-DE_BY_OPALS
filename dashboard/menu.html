@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>منيو أوبالايد</title>
+<link rel="stylesheet" href="/static/look.css">
+<style>
+  :root{--bg:#9a4a10;--ink:#fff6ea}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{background:var(--bg);color:var(--ink);transition:background-color .55s;user-select:none;-webkit-user-select:none;touch-action:none}
+  #stage{position:fixed;inset:0;overflow:hidden}
+  /* the robot's own tray: a black turntable with its blue light */
+  #disc{position:absolute;border-radius:50%;background:#0b0e12;box-shadow:0 0 0 7px #55d6fb,0 0 60px 10px rgba(85,214,251,.55),inset 0 0 0 2.2vmin #171c22,inset 0 0 0 2.5vmin #2a323b;will-change:transform}
+  #disc i{position:absolute;inset:0;margin:auto;width:2px;height:97%;background:linear-gradient(#55d6fb 0 2.4%,transparent 2.4% 97.6%,#55d6fb 97.6%);opacity:.55}
+  .dish{position:absolute;left:0;top:0;will-change:transform;filter:drop-shadow(0 1.6vmin 1.4vmin rgba(0,0,0,.42));cursor:grab;touch-action:none}
+  .dish img,.dish .emo{width:100%;height:100%;display:block;pointer-events:none;object-fit:contain}
+  .dish.out{filter:grayscale(1) brightness(.6)}
+  #word{position:absolute;z-index:5;pointer-events:none}
+  #word h1{margin:0;font-weight:850;line-height:1.28;text-wrap:balance}
+  #word p{margin:.5em 0 0;font-weight:400;opacity:.92;text-wrap:balance}
+  #buy{display:flex;align-items:center;gap:18px;margin-top:3.6vmin;pointer-events:auto}
+  #price{font-weight:300;line-height:1;white-space:nowrap}#add{white-space:nowrap}
+  #add{background:var(--ink);color:var(--bg);font-weight:750;border-radius:14px;padding:0 1.25em;height:58px;font-size:clamp(17px,4.4vmin,24px);transition:transform .12s,color .55s}
+  #add:active{transform:scale(.95)}#add:disabled{opacity:.5}
+  #cats{position:absolute;z-index:8;top:max(8px,env(safe-area-inset-top));inset-inline:max(10px,env(safe-area-inset-left)) ;display:flex;align-items:center;gap:2px}
+  #cats button{height:48px;padding:0 13px;font-weight:600;font-size:16px;opacity:.72;border-bottom:3px solid transparent;white-space:nowrap}
+  #cats button.on{opacity:1;border-color:currentColor;font-weight:800}
+  #cats #lucky{margin-inline-start:auto;opacity:1;border:2px solid currentColor;border-radius:12px;height:44px;font-weight:750}
+  #cats #lang{opacity:.85;min-width:48px}
+  /* what is on the tray */
+  #tray{position:absolute;z-index:9;bottom:max(12px,env(safe-area-inset-bottom));inset-inline-end:max(14px,env(safe-area-inset-right));height:66px;min-width:150px;max-width:62vw;padding:0 16px;background:#0b0e12;color:#e9f7fd;border-radius:14px 14px 33px 33px;border-top:4px solid #55d6fb;display:flex;align-items:center;gap:12px;transform:translateY(130%);transition:transform .35s cubic-bezier(.2,1.3,.4,1);box-shadow:0 -4px 26px rgba(85,214,251,.4)}
+  #tray.on{transform:none}#tray.hit{animation:hit .34s}
+  @keyframes hit{40%{transform:translateY(9px) rotate(-1.4deg)}}
+  #tray .pics{display:flex}#tray .pics img,#tray .pics .emo{width:50px;height:50px;margin-inline-start:-18px;margin-top:-26px;object-fit:contain;font-size:36px;filter:drop-shadow(0 4px 4px #0008)}#tray .pics :first-child{margin-inline-start:0}
+  #tray b{font-weight:750;font-size:18px}#tray span{white-space:nowrap}
+  /* order sheet + tracking */
+  .sheet{position:fixed;inset:0;z-index:30;background:#0a1a24;color:#e9f7fd;display:none;touch-action:pan-y;overflow:auto;user-select:none}
+  .sheet.on{display:grid;animation:up .3s cubic-bezier(.2,.9,.3,1)}@keyframes up{from{transform:translateY(40%);opacity:0}}
+  #order{grid-template-columns:1.25fr 1fr;align-content:stretch}
+  #lines{padding:16px 20px;overflow:auto;max-height:100dvh}
+  .ln{display:grid;grid-template-columns:74px 1fr auto;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #1d3846}
+  .ln img,.ln .emo{width:74px;height:66px;object-fit:contain;font-size:44px}.ln b{font-weight:700;font-size:18px}.ln small{display:block;opacity:.75;font-size:15px}
+  .qty{display:flex;align-items:center;gap:4px}.qty button{width:46px;height:46px;border-radius:12px;background:#17384a;font-size:24px;font-weight:600;line-height:1}.qty output{min-width:30px;text-align:center;font-weight:800;font-size:19px}
+  #side{background:#0f2836;padding:18px 22px;display:flex;flex-direction:column;gap:14px;justify-content:center;min-height:100%}
+  #side h2{margin:0;font-size:18px;font-weight:650}
+  #tabs{display:flex;gap:10px;flex-wrap:wrap}#tabs button{flex:1;min-width:60px;height:62px;border-radius:50%/50%;border:2px solid #2f6078;font-size:24px;font-weight:800}
+  #tabs button.on{background:#55d6fb;color:#04202c;border-color:#55d6fb}
+  #total{display:flex;justify-content:space-between;align-items:baseline;font-size:17px}#total b{font-size:34px;font-weight:300}
+  .go{height:62px;border-radius:14px;background:#ffb45a;color:#2a1400;font-weight:800;font-size:20px}.go:disabled{opacity:.45}
+  .back{height:48px;font-weight:650;opacity:.85}
+  #track{place-items:center;text-align:center;padding:20px;align-content:center;gap:10px}
+  #track h2{margin:0;font-size:clamp(24px,7vmin,44px);font-weight:850;text-wrap:balance}#track p{margin:0;opacity:.85;font-size:17px}
+  #road{width:min(880px,94vw);height:auto}
+  @media (max-aspect-ratio:115/100){
+    #cats{inset-inline:6px;justify-content:space-between}#cats button{padding:0 9px;font-size:16px}
+    #cats #lucky{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);height:58px;padding:0 26px;font-size:20px;color:#e9f7fd;border-color:#55d6fb;border-radius:29px;margin:0}
+    #cats #lang{min-width:40px}
+    #tray{inset-inline:14px;max-width:none;justify-content:flex-start}
+    #order.on{display:flex;flex-direction:column}#lines{flex:1;max-height:none}#side{min-height:0;padding:16px 18px max(16px,env(safe-area-inset-bottom))}
+  }
+</style>
+</head>
+<body>
+<div id="stage" tabindex="0" style="outline-offset:-4px" aria-label="دوّر الصينية يمين ويسار">
+  <div id="disc"><i></i><i style="transform:rotate(30deg)"></i><i style="transform:rotate(60deg)"></i><i style="transform:rotate(90deg)"></i><i style="transform:rotate(120deg)"></i><i style="transform:rotate(150deg)"></i></div>
+  <div id="dishes"></div>
+  <div id="word"><h1 id="name"></h1><p id="taste"></p><div id="buy"><button id="add"></button><span id="price" class="num"></span></div></div>
+</div>
+<nav id="cats"></nav>
+<button id="tray"><span class="pics"></span><b class="num" id="tn"></b><span id="tl"></span></button>
+<section id="order" class="sheet"><div id="lines"></div><div id="side"><h2 id="wt"></h2><div id="tabs"></div><div id="total"><span id="tt"></span><b class="num" id="tv"></b></div><button class="go" id="send"></button><button class="back" id="more"></button></div></section>
+<section id="track" class="sheet">
+  <svg id="road" viewBox="0 0 880 250" aria-hidden="true">
+    <path d="M90 190H790" stroke="#1d4356" stroke-width="10" stroke-linecap="round"/><path id="done" d="M90 190H790" stroke="#55d6fb" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+    <g font-size="50" text-anchor="middle"><text x="90" y="150">👨‍🍳</text><text x="790" y="150">🪑</text></g>
+    <g id="bot"><ellipse cx="0" cy="8" rx="46" ry="9" fill="#55d6fb" opacity=".35"/><rect x="-36" y="-62" width="72" height="62" rx="20" fill="#0b0e12" stroke="#55d6fb" stroke-width="3"/><circle cx="-14" cy="-34" r="8" fill="#7beaff"/><circle cx="14" cy="-34" r="8" fill="#7beaff"/><path d="M-9-17Q0-9 9-17" stroke="#7beaff" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="-50" y="-72" width="100" height="9" rx="4" fill="#0b0e12" stroke="#55d6fb" stroke-width="2"/><foreignObject x="-62" y="-140" width="124" height="70"><div id="load" style="display:flex;justify-content:center;height:70px;align-items:end"></div></foreignObject></g>
+  </svg>
+  <h2 id="kt"></h2><p id="ks"></p><button class="go" id="again" style="padding:0 34px;margin-top:8px"></button>
+</section>
+<script src="/static/common.js"></script>
+<script src="/static/dishes.js"></script>
+<script>
+'use strict';
+const T = { ar: { all: 'الكل', Starters: 'مقبلات', Mains: 'أطباق', Desserts: 'حلو', Drinks: 'مشاريب', lucky: '🎲 فاجئني', add: 'حطّه عالصينية', out: 'خلص اليوم', on: 'عالصينية', which: 'على أي طاولة؟', total: 'المجموع', send: 'ابعته عالمطبخ', more: 'كمّل تنقاية', fail: 'ما انبعت الطلب، تأكدوا من الشبكة وجربوا مرة تانية', again: 'اطلب شي كمان', lang: 'EN',
+    new: ['وصل عالمطبخ', 'الشيف عم يشوف طلبكم رقم'], preparing: ['عالنار هلأ', 'الشيف عم يحضّر طلبكم رقم'], ready: ['جاهز! عم جيبه لعندكم', 'افسحولي الطريق، معي طلبكم رقم'], served: ['صحتين وعافية!', 'انخدم طلبكم رقم'], cancelled: ['انلغى الطلب', 'احكوا مع حدا من الشباب عن الطلب رقم'] },
+  en: { all: 'All', Starters: 'Starters', Mains: 'Mains', Desserts: 'Sweets', Drinks: 'Drinks', lucky: '🎲 Surprise me', add: 'Put it on the tray', out: 'Sold out today', on: 'on the tray', which: 'Which table?', total: 'Total', send: 'Send to the kitchen', more: 'Keep choosing', fail: 'Not sent. Check the Wi-Fi and try again', again: 'Order something else', lang: 'ع',
+    new: ['The kitchen has it', 'The chef is reading order'], preparing: ['On the fire now', 'The chef is cooking order'], ready: ['Ready! On my way to you', 'Coming through with order'], served: ['Enjoy your meal!', 'Served: order'], cancelled: ['Order cancelled', 'Please ask our staff about order'] } };
+const store = (k, v) => { try { v === undefined ? 0 : localStorage.setItem(k, v); return localStorage.getItem(k); } catch (_) { return null; } };
+let L = store('mlang') || 'ar', menu = [], list = [], cat = 'all', pos = 0, vel = 0, target = null, drag = null, cur = -1, els = [], cart = new Map(), table = 0, spin = null, tracked = null;
+const id = (x) => document.getElementById(x), nm = (m) => (L === 'ar' ? m.name_ar || m.name : m.name), mod = (a, n) => ((a % n) + n) % n;
+
+// ---------------------------------------------------------------- a tiny wooden "tick" when a dish passes, like a wheel of fortune
+let ac; const tick = (f = 900, v = .05, d = .035) => { try { ac = ac || new AudioContext(); if (ac.state !== 'running') return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .5, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d); } catch (_) {} };
+addEventListener('pointerdown', () => { try { ac = ac || new AudioContext(); ac.resume(); } catch (_) {} });
+
+// ---------------------------------------------------------------- layout: the turntable rises from the bottom edge
+let G = {};
+function layout() {
+  const W = innerWidth, H = innerHeight, wide = W > H * 1.15, w = id('word').style;
+  if (wide) { const s = Math.min(H * .80, W * .44); G = { s, R: H * 1.02, cx: W * .30, cy: H * 1.54, step: 58 }; w.cssText = `right:max(26px,env(safe-area-inset-right));left:auto;width:${W * .43}px;top:${H * .22}px`; if (L === 'en') { G.cx = W * .70; w.right = 'auto'; w.left = 'max(26px,env(safe-area-inset-left))'; } id('name').style.fontSize = Math.min(H * .165, W * .072) + 'px'; }
+  else { const s = Math.min(W * .84, H * .44); G = { s, R: W * 1.0, cx: W / 2, cy: H * .56 + W * 1.0 + s * .02, step: 38 }; w.cssText = `left:22px;right:22px;top:${76 + H * .015}px`; id('name').style.fontSize = Math.min(W * .125, H * .07) + 'px'; }
+  id('taste').style.fontSize = `clamp(16px,${wide ? H * .052 : W * .046}px,28px)`; id('price').style.fontSize = `clamp(30px,${wide ? H * .125 : W * .11}px,64px)`;
+  const d = G.R * 2 - G.s * .16, k = id('disc').style; k.width = k.height = d + 'px'; k.left = G.cx - d / 2 + 'px'; k.top = G.cy - d / 2 + 'px';
+  els.forEach((e) => { e.style.width = e.style.height = G.s + 'px'; e.querySelector('.emo') && (e.querySelector('.emo').style.fontSize = G.s * .6 + 'px'); }); cur = -1;
+}
+function build() {
+  list = menu.filter((m) => cat === 'all' || m.category === cat); if (!list.length) list = menu;
+  id('dishes').innerHTML = list.map((m, i) => `<div class="dish ${m.available ? '' : 'out'}" data-i="${i}">${dishPic(m.name, m.emoji)}</div>`).join('');
+  els = [...id('dishes').children]; layout();
+  id('cats').innerHTML = ['all', ...new Set(menu.map((m) => m.category))].sort((a, b) => ['all', 'Mains', 'Starters', 'Desserts', 'Drinks'].indexOf(a) - ['all', 'Mains', 'Starters', 'Desserts', 'Drinks'].indexOf(b)).map((c) => `<button data-c="${esc(c)}" class="${c === cat ? 'on' : ''}">${T[L][c] || esc(c)}</button>`).join('') + `<button id="lucky">${T[L].lucky}</button><button id="lang">${T[L].lang}</button>`;
+  document.documentElement.lang = L; document.documentElement.dir = L === 'ar' ? 'rtl' : 'ltr';
+}
+function show(i) {                                             // the dish in front gives the whole room its colour
+  cur = i; const m = list[i], d = dishOf(m.name); document.documentElement.style.setProperty('--bg', d.bg);
+  id('name').textContent = nm(m); id('taste').textContent = L === 'ar' ? d.ar : d.en; id('price').innerHTML = moneyBig(m.price);
+  id('add').textContent = m.available ? T[L].add : T[L].out; id('add').disabled = !m.available;
+}
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000), n = list.length; last = t;
+  if (n) {
+    const before = Math.round(pos);
+    if (spin) { const k = Math.min(1, (t - spin.t0) / spin.ms), e = 1 - Math.pow(1 - k, 3.2); pos = spin.from + (spin.to - spin.from) * e; if (k === 1) { spin = null; target = null; pop(); } }
+    else if (!drag) { if (target === null && Math.abs(vel) < 1.2) target = Math.round(pos + vel * .12); if (target !== null) { pos += (target - pos) * (1 - Math.exp(-11 * dt)); vel = 0; } else { pos += vel * dt; vel *= Math.exp(-3.2 * dt); } }
+    if (Math.round(pos) !== before) { tick(); if (!spin) navigator.userActivation?.hasBeenActive && navigator.vibrate?.(6); }
+    const now = mod(Math.round(pos), n); if (now !== cur) show(now);
+    const side = L === 'ar' ? -1 : 1;
+    els.forEach((e, i) => {
+      let d = mod(i - pos + n / 2, n) - n / 2; const a = d * G.step * Math.PI / 180, ad = Math.abs(d), far = ad * G.step > 88;
+      e.style.visibility = far ? 'hidden' : 'visible'; if (far) return;
+      const s = 1 - .5 * Math.min(1, ad) - .05 * Math.min(2, ad), lift = ad < .5 ? Math.sin(t / 620) * 4 * (1 - ad * 2) : 0;
+      e.style.transform = `translate(${G.cx + side * G.R * Math.sin(a) - G.s / 2}px,${G.cy - G.R * Math.cos(a) - G.s * .56 + lift}px) scale(${s.toFixed(3)}) rotate(${(side * d * 9).toFixed(1)}deg)`; e.style.zIndex = 4 - Math.min(3, Math.round(ad));
+    });
+    id('disc').style.transform = `rotate(${(-side * pos * G.step).toFixed(2)}deg)`;
+  }
+  requestAnimationFrame(frame);
+}
+const pop = () => { const e = els[mod(Math.round(pos), list.length)]?.firstElementChild; e?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16) rotate(-4deg)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' }); [660, 880, 1320].forEach((f, i) => setTimeout(() => tick(f, .09, .16), i * 80)); };
+
+// ---------------------------------------------------------------- turn it with a finger, the arrows or the wheel
+const S = id('stage'), dirOf = () => (L === 'ar' ? 1 : -1);
+S.onpointerdown = (e) => { if (e.target.closest('button') || spin) return; drag = { x: e.clientX, p: pos, lx: e.clientX, lt: e.timeStamp, moved: 0, i: e.target.closest('.dish')?.dataset.i }; vel = 0; target = null; S.setPointerCapture(e.pointerId); };
+S.onpointermove = (e) => { if (!drag) return; const px = G.R * .68, dx = e.clientX - drag.x; drag.moved = Math.max(drag.moved, Math.abs(dx)); pos = drag.p + dirOf() * dx / px * 1.35; const dt = Math.max(1, e.timeStamp - drag.lt); vel = vel * .6 + .4 * dirOf() * (e.clientX - drag.lx) / px * 1.4 / dt * 1000; drag.lx = e.clientX; drag.lt = e.timeStamp; };
+S.onpointerup = S.onpointercancel = () => { if (!drag) return; const d = drag; drag = null; if (d.moved < 8) { vel = 0; if (d.i !== undefined) { const n = list.length, k = mod(+d.i - Math.round(pos) + n / 2, n) - n / 2; target = Math.round(pos) + Math.round(k); if (!Math.round(k)) pop(); } } else vel = Math.max(-26, Math.min(26, vel)); };
+const by = (k) => { if (!spin) { vel = 0; target = Math.round(target ?? pos) + k; } };
+addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') by(dirOf() * 1 * (L === 'ar' ? 1 : 1)); if (e.key === 'ArrowRight') by(-dirOf()); if (e.key === 'Enter' && document.activeElement === S) id('add').click(); });
+let wl = 0; S.addEventListener('wheel', (e) => { const n = Date.now(); if (n - wl > 170) { wl = n; by(Math.sign(e.deltaY || e.deltaX)); } }, { passive: true });
+id('cats').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'lang') { L = L === 'ar' ? 'en' : 'ar'; store('mlang', L); build(); texts(); return; }
+  if (b.id === 'lucky') { if (spin) return; if (cat === 'Drinks' || cat === 'Desserts' ? false : cat !== 'all') { const m = list[mod(Math.round(pos), list.length)]; cat = 'all'; build(); pos = list.indexOf(m); }
+    const ok = list.map((m, i) => (m.available ? i : -1)).filter((i) => i >= 0 && i !== mod(Math.round(pos), list.length)), to = ok[Math.floor(Math.random() * ok.length)], n = list.length, here = Math.round(pos); spin = { from: pos, to: here + Math.max(n, 20 - 20 % n) + mod(to - here, n), t0: performance.now(), ms: 3000 }; return; }
+  cat = b.dataset.c; pos = 0; vel = 0; target = 0; build();
+};
+
+// ---------------------------------------------------------------- onto the tray
+function tray(hit) {
+  const rows = [...cart.values()], n = rows.reduce((a, r) => a + r.q, 0), sum = rows.reduce((a, r) => a + r.q * r.m.price, 0), e = id('tray');
+  e.classList.toggle('on', n > 0); e.querySelector('.pics').innerHTML = rows.slice(-5).map((r) => dishPic(r.m.name, r.m.emoji)).join(''); id('tn').textContent = n; id('tl').innerHTML = `${T[L].on} <span class="num">${money(sum)}</span>`;
+  if (hit) { e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); }
+}
+id('add').onclick = () => {
+  const m = list[cur]; if (!m || !m.available) return; const r = cart.get(m.id) || { m, q: 0 }; r.q++; cart.set(m.id, r);
+  const first = r.q === 1 && cart.size === 1; if (first) tray();
+  const from = els[cur].getBoundingClientRect(), c = els[cur].firstElementChild.cloneNode(true), t = id('tray').getBoundingClientRect(), k = 50 / from.width;
+  c.style.cssText = `position:fixed;z-index:40;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;pointer-events:none;object-fit:contain;font-size:${from.width * .6}px`; document.body.append(c);
+  const x = t.left + t.width / 2 - from.left - from.width / 2, y = innerHeight - 66 - from.top - from.height / 2;
+  c.animate([{ transform: 'none' }, { transform: `translate(${x * .4}px,${Math.min(-60, y * .2 - 90)}px) scale(.7) rotate(${x > 0 ? 25 : -25}deg)`, offset: .45 }, { transform: `translate(${x}px,${y}px) scale(${k}) rotate(${x > 0 ? 360 : -360}deg)` }], { duration: 620, easing: 'cubic-bezier(.4,.1,.6,1)' }).onfinish = () => { c.remove(); tray(true); tick(320, .16, .12); navigator.vibrate?.(18); };
+};
+function sheet() {
+  const rows = [...cart.values()]; if (!rows.length) { id('order').classList.remove('on'); tray(); return; }
+  id('lines').innerHTML = rows.map((r) => `<div class="ln">${dishPic(r.m.name, r.m.emoji)}<div><b>${esc(nm(r.m))}</b><small class="num">${money(r.m.price * r.q)}</small></div><div class="qty"><button data-q="1" data-id="${r.m.id}" aria-label="+">+</button><output class="num">${r.q}</output><button data-q="-1" data-id="${r.m.id}" aria-label="-">−</button></div></div>`).join('');
+  id('tabs').innerHTML = Array.from({ length: TABLES }, (_, i) => `<button class="${table === i + 1 ? 'on' : ''}" data-t="${i + 1}">${i + 1}</button>`).join('');
+  id('tv').innerHTML = moneyBig(rows.reduce((a, r) => a + r.q * r.m.price, 0)); id('send').disabled = !table; tray();
+}
+id('tray').onclick = () => { sheet(); id('order').classList.add('on'); };
+id('lines').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; const r = cart.get(+b.dataset.id); r.q += +b.dataset.q; if (r.q < 1) cart.delete(+b.dataset.id); tick(); sheet(); };
+id('tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) { table = +b.dataset.t; store('robotTable', table); sheet(); } };
+id('more').onclick = () => id('order').classList.remove('on');
+id('send').onclick = async () => {
+  id('send').disabled = true;
+  try { const rows = [...cart.values()], o = await api('/api/orders', { table, items: rows.map((r) => ({ id: r.m.id, qty: r.q })), note: '' }); cart.clear(); tray(); id('order').classList.remove('on'); track(o, true); parent !== window && parent.postMessage('ordered', location.origin); [523, 659, 784].forEach((f, i) => setTimeout(() => tick(f, .1, .22), i * 110)); }
+  catch (_) { toast(T[L].fail); id('send').disabled = false; }
+};
+// ---------------------------------------------------------------- where is my food
+const AT = { new: 4, preparing: 30, ready: 72, served: 100, cancelled: 4 }; let shownAt = 4;
+function track(o, open) {
+  tracked = o; if (open) { id('track').classList.add('on'); shownAt = 4; } const t = T[L][o.status] || T[L].new; id('kt').textContent = t[0]; id('ks').innerHTML = `${t[1]} <b class="num">${o.id}</b>`; id('again').textContent = T[L].again;
+  id('load').innerHTML = o.items.slice(0, 3).map((i) => dishPic(i.name, i.emoji)).join(''); id('load').querySelectorAll('img').forEach((i) => { i.style.cssText = 'width:52px;height:52px;object-fit:contain;margin:0 -7px'; });
+}
+setInterval(() => { if (!tracked || !id('track').classList.contains('on')) return; shownAt += (AT[tracked.status] - shownAt) * .08; const go = Math.abs(AT[tracked.status] - shownAt) > 1; id('bot').setAttribute('transform', `translate(${90 + 7 * shownAt} ${182 + (go ? Math.sin(Date.now() / 60) * 1.6 : Math.sin(Date.now() / 500) * 2.5)})`); id('done').setAttribute('stroke-dasharray', `${shownAt} 100`); }, 33);
+id('again').onclick = () => id('track').classList.remove('on');
+const texts = () => { id('wt').textContent = T[L].which; id('tt').textContent = T[L].total; id('send').textContent = T[L].send; id('more').textContent = T[L].more; tray(); if (id('order').classList.contains('on')) sheet(); if (tracked) track(tracked); };
+async function load() { const m = await api('/api/menu'), f = (x) => ['Mains', 'Desserts', 'Starters', 'Drinks'].indexOf(x.category); m.sort((a, b) => f(a) - f(b) || a.id - b.id); menu = m; build(); }
+(async () => {
+  await loadConfig(); table = Math.min(TABLES, +store('robotTable') || 0); await load(); texts(); addEventListener('resize', layout);
+  let k = Math.max(0, list.findIndex((m) => m.name === 'Classic Burger')); pos = k - 2.4; target = k; requestAnimationFrame(frame);
+  live((type, d) => { if (type === 'menu') load(); if (type === 'order_update' && tracked && d.id === tracked.id) { track(d, false); if (d.status === 'ready' || d.status === 'served') pop(); } }, (ok) => ok && tracked && api('/api/orders/' + tracked.id).then((o) => track(o)).catch(() => {}));
+})();
+</script>
+</body>
+</html>

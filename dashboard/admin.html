@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة أوبالايد</title><link rel="stylesheet" href="/static/look.css">
+<style>
+  :root{--ink:#0f3550;--soft:#4b6b80;--sky:#1583ab;--amber:#ffb45a}
+  body{background:#eef5f9;color:var(--ink);min-height:100dvh}
+  header{display:flex;align-items:center;gap:18px;padding:16px 24px 6px}
+  header h1{margin:0;font-weight:850;font-size:clamp(24px,3.1vw,42px);line-height:1.3;flex:1;text-wrap:balance}
+  #stop{background:#c62f22;color:#fff;border-radius:16px;height:64px;padding:0 30px;font-size:22px;font-weight:850;flex:none}#stop:active{transform:scale(.97)}#stop.go{background:#0d7f58}
+  #show{flex:none;height:64px;display:grid;place-items:center;padding:0 22px;border-radius:16px;background:#fff;color:var(--ink);font-weight:750;font-size:18px;text-decoration:none}
+  #parts{display:flex;gap:6px 22px;padding:0 24px 12px;flex-wrap:wrap;font-weight:600;color:var(--soft)}#parts span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#9db4c2;margin-inline-end:8px}#parts .ok::before{background:#0f9a68}#parts .bad::before{background:#c62f22}#parts .bad{color:#9b2318}
+  main{display:grid;grid-template-columns:minmax(320px,1.15fr) minmax(300px,1fr) minmax(280px,.8fr);gap:0 26px;padding:0 24px 30px;align-items:start}
+  h2{font-size:19px;font-weight:750;margin:22px 0 10px}h2:first-child{margin-top:4px}
+  #map{aspect-ratio:1;max-height:72vh;margin:auto}
+  #hint{color:var(--soft);margin:8px 2px 0;font-size:15px}
+  #do{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#do button{min-height:74px;border-radius:14px;background:#fff;font-weight:650;font-size:15px;line-height:1.35;padding:6px}#do button span{display:block;font-size:26px;line-height:1.3}#do button.on{background:var(--ink);color:#fff}#do button:active{background:#cfe6f1}
+  #cam{position:relative;border-radius:18px;overflow:hidden;background:#0b1c28;aspect-ratio:4/3;color:#bcd6e4;display:grid;place-items:center;text-align:center;padding:0}#cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#cam p{padding:24px;line-height:1.7}#cam .inf{position:absolute;bottom:0;inset-inline:0;padding:26px 14px 10px;background:linear-gradient(transparent,#04121bd9);color:#fff;font-weight:600;font-size:15px;display:flex;justify-content:space-between}
+  form{display:flex;gap:8px}form input{flex:1;min-width:0;height:56px;border-radius:14px;border:2px solid #c3d6e3;background:#fff;padding:0 16px;font-size:17px}form button{height:56px;padding:0 20px;border-radius:14px;background:var(--sky);color:#fff;font-weight:750}
+  #drive{display:flex;align-items:center;gap:18px;direction:ltr;justify-content:center}
+  #stick{width:172px;height:172px;border-radius:50%;background:#d5e5ee;position:relative;touch-action:none;flex:none;cursor:grab}#stick::before{content:"";position:absolute;inset:22px;border-radius:50%;border:2px dashed #9dbccc}#knob{position:absolute;left:51px;top:51px;width:70px;height:70px;border-radius:50%;background:#0b0e12;box-shadow:0 0 0 4px #55d6fb,0 8px 18px #0f355055}#knob::after{content:"";position:absolute;left:17px;top:26px;width:10px;height:10px;border-radius:50%;background:#7beaff;box-shadow:26px 0 #7beaff}
+  .tw{width:66px;height:84px;border-radius:16px;background:#fff;font-size:30px;touch-action:none}.tw.on{background:var(--ink);color:#fff}
+  #cash{white-space:nowrap;font-size:clamp(44px,5vw,70px);font-weight:300;line-height:1.1;margin:0}#cash+p{margin:4px 0 12px;color:var(--soft);font-weight:500}
+  #hours{width:100%;height:130px;display:block}
+  .or{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #d3e1ea}.or .p{display:flex}.or .p img,.or .p .emo{width:46px;height:42px;object-fit:contain;margin-inline-start:-16px;font-size:28px}.or .p :first-child{margin-inline-start:0}.or b{font-weight:750}.or small{display:block;color:var(--soft);font-size:14px}.or em{font-style:normal;font-weight:650;font-size:15px}.or.new em{color:#c2410c}.or.preparing em{color:#a35a00}.or.ready em{color:#0f7a55}.or.served em{color:var(--soft)}
+  .tp{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:10px;font-weight:650}.tp img,.tp .emo{width:54px;height:48px;object-fit:contain;font-size:30px}.tp u{display:block;height:8px;border-radius:4px;background:var(--amber);margin-top:5px;text-decoration:none}
+  .al{padding:9px 0;border-bottom:1px solid #d3e1ea;font-weight:500;font-size:15px}.al small{color:var(--soft)}
+  #adv{display:inline-block;margin:24px 0 0;color:var(--sky);font-weight:700;text-underline-offset:5px}
+  @media (max-width:1180px){main{grid-template-columns:1fr 1fr}main>section:last-child{grid-column:1/-1}}
+  @media (max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:0 14px 90px}header{padding:14px 14px 4px;flex-wrap:wrap}#show{height:48px;font-size:16px}#parts{padding:0 14px 10px}#stop{position:fixed;z-index:20;bottom:14px;inset-inline:14px;box-shadow:0 8px 24px #0f355066}#do button{font-size:14px}}
+</style>
+</head>
+<body>
+<header><h1 id="say">عم حمّل…</h1><a id="show" href="/show">🎬 السكريبت</a><button id="stop">⏸ وقّف الروبوت</button></header>
+<div id="parts"></div>
+<main>
+  <section>
+    <div id="map"></div><p id="hint">اضغطوا على أي طاولة أو عالمطبخ وبيروح لحاله. اضغطوا عالاستقبال ليرجع.</p>
+    <div id="do">
+      <button data-a="greet"><span>👋</span>رحّب بزبون</button><button data-a="scan"><span>🧭</span>احفظ المكان</button><button data-a="light"><span>💡</span>الضو</button><button data-a="follow"><span>🚶</span>الحق الويتر</button>
+      <button data-a="any"><span>🎯</span>روح لأي ماركر</button><button data-a="here"><span>📍</span>هو بالنص هلأ</button><button data-a="horn"><span>🔔</span>زمّور</button><button data-a="guard"><span>🌙</span>حارس الليل</button><button data-a="gem"><span>✨</span>افحص Gemini</button>
+      <button data-a="focus"><span>🎯</span>وضع الشغل</button><button data-a="chat"><span>💬</span>دردشة حرة</button>
+    </div>
+  </section>
+  <section>
+    <h2>شو عم يشوف</h2><div id="cam"><p id="off">افتحوا صفحة الروبوت عالموبايل والمسوا وشّه، وبتطلع الصورة هون.</p><img id="pic" alt="كاميرا الروبوت" hidden><div class="inf"><span id="see"></span><span id="lux"></span></div></div>
+    <h2>خلّيه يحكي</h2><form id="talk"><input id="txt" placeholder="اكتبوا جملة وبيقولها بصوته" autocomplete="off"><button>قولها</button></form>
+    <h2>سوقوه بإيدكم</h2><div id="drive"><button class="tw" data-m="CCW" aria-label="لف يسار">⟲</button><div id="stick" aria-label="عصا التحكم"><div id="knob"></div></div><button class="tw" data-m="CW" aria-label="لف يمين">⟳</button></div>
+  </section>
+  <section>
+    <h2>اليوم</h2><p id="cash" class="num"></p><p id="sum"></p><svg id="hours" viewBox="0 0 480 130" preserveAspectRatio="none" role="img" aria-label="الطلبات بكل ساعة"></svg><div id="hl" class="num" style="display:flex;justify-content:space-between;color:#4b6b80;font-size:14px;direction:ltr"></div>
+    <h2>آخر الطلبات</h2><div id="orders"></div>
+    <h2>الأكتر طلباً</h2><div id="top"></div>
+    <h2>شو صار</h2><div id="log"></div>
+    <a id="adv" href="/advanced">الإعدادات المتقدمة: الأصناف والأسعار، المعايرة، التسجيلات</a>
+  </section>
+</main>
+<script src="/static/common.js"></script><script src="/static/dishes.js"></script><script src="/static/room.js"></script>
+<script>
+const id = (x) => document.getElementById(x), ST = { new: 'جديد', preparing: 'عالنار', ready: 'جاهز', served: 'انخدم', cancelled: 'ملغى' }; let menu = {}, lightOn = false, guardMode = 'auto', guardOn = false, log = [], room;
+const run = async (f, ok) => { try { await f(); if (ok) toast(ok); } catch (_) { toast('ما مشي الحال، تأكدوا من الشبكة وجربوا مرة تانية'); } };
+const say = (t) => { log.unshift([new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), t]); log = log.slice(0, 7); id('log').innerHTML = log.map((l) => `<div class="al">${esc(l[1])} <small class="num">${l[0]}</small></div>`).join(''); };
+id('log').innerHTML = '<div class="al">لسا ما صار شي. كل حركة وتنبيه بيظهر هون.</div>';
+// one big switch: stops the wheels AND the voice, and nothing starts by itself until it is pressed again
+let paused = false; const held_ = (d) => { paused = !!d.paused; const b = id('stop'); b.textContent = paused ? '▶ كمّل' : '⏸ وقّف الروبوت'; b.classList.toggle('go', paused); };
+const pause = (on) => { held_({ paused: on }); return run(async () => held_(await api('/api/show/pause', { on })), on ? 'وقف: لا حركة ولا حكي' : 'كمّل'); };
+id('stop').onclick = () => pause(!paused); api('/api/show').then(held_).catch(() => {});
+const WHY = { internet: 'اللابتوب ما عنده إنترنت', blocked: 'في نت، بس Gemini ما عم يفتح على هالشبكة', country: 'Google ما بتسمح بـ Gemini من مكان هالشبكة', key: 'مفتاح Gemini غلط', limit: 'خلص الحد المجاني للمفتاح اليوم', no_key: 'ما محطوط مفتاح. حطوه من ⚙ بصفحة الروبوت', other: 'Gemini رفض' };
+id('do').onclick = (e) => {
+  const b = e.target.closest('button'), a = b?.dataset.a; if (!a) return;
+  if (a === 'focus') run(() => api('/api/live/focus', {}), 'ردود قصيرة، وبيرجع دايماً للخطوة');
+  if (a === 'chat') run(() => api('/api/live/chat', {}), 'دردشة حرة: بيحكي أكتر');
+  if (a === 'greet') run(() => api('/api/live/greet', {}), 'عم يرحّب');
+  if (a === 'scan') run(() => api('/api/robot/center', { action: 'scan' }), 'رح يلفّ لفة كاملة ويحفظ مكان كل مكعب');
+  if (a === 'light') { lightOn = !lightOn; b.classList.toggle('on', lightOn); run(() => api('/api/robot/light', { on: lightOn })); }
+  if (a === 'follow') run(() => api('/api/robot/goto', { target: 'follow' }), 'امشوا قدامه ومعكم المكعب رقم 6');
+  if (a === 'any') run(() => api('/api/robot/goto', { target: 'any' }), 'رح يمشي لأول ماركر بيشوفه');
+  if (a === 'here') run(() => api('/api/robot/center', { action: 'here' }), 'تمام، هاد هو النص');
+  if (a === 'horn') run(() => api('/api/robot/horn', {}));
+  if (a === 'guard') run(async () => { guardMode = guardOn ? 'off' : 'on'; const g = await api('/api/guard/mode', { mode: guardMode }); guardOn = g.active; b.classList.toggle('on', guardOn); }, guardOn ? 'وقفت الحراسة' : 'الروبوت عم يحرس');
+  if (a === 'gem') run(async () => { toast('عم افحص…'); const c = await api('/api/gemini/check'); const t = c.ok ? 'Gemini شغّال من اللابتوب' : WHY[c.why] || WHY.other; toast(t); say('✨ ' + t); });
+};
+id('talk').onsubmit = (e) => { e.preventDefault(); const t = id('txt').value.trim(); if (!t) return; id('txt').value = ''; run(() => api('/api/live/say', { text: t }), 'عم يقولها'); };
+// ---- drive by hand: the stick picks one of the 8 mecanum directions, the distance from the middle is the speed
+let held = null, spd = 170, timer = null; const post = (m) => fetch('/api/robot/hold', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ move: m, speed: spd }) }).catch(() => {});
+const hold = (m) => { if (m === held) return; clearInterval(timer); held = m; if (!m) return post('S'); post(m); timer = setInterval(() => post(m), 220); };
+const K = id('knob'), Z = id('stick'), move = (e) => { const r = Z.getBoundingClientRect(); let x = e.clientX - r.left - 86, y = e.clientY - r.top - 86; const d = Math.hypot(x, y), m = Math.min(1, 58 / (d || 1)); K.style.transform = `translate(${x * m}px,${y * m}px)`; if (d < 16) return hold(null); spd = Math.round(105 + 130 * Math.min(1, d / 70)); hold(['F', 'FR', 'R', 'BR', 'B', 'BL', 'L', 'FL'][(Math.round(Math.atan2(x, -y) / Math.PI * 4) + 8) % 8]); };
+let on = false; Z.onpointerdown = (e) => { on = true; Z.setPointerCapture(e.pointerId); move(e); }; Z.onpointermove = (e) => on && move(e); Z.onpointerup = Z.onpointercancel = () => { on = false; K.style.transform = ''; hold(null); };
+document.querySelectorAll('.tw').forEach((b) => { b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); b.classList.add('on'); spd = 140; hold(b.dataset.m); }; b.onpointerup = b.onpointercancel = () => { b.classList.remove('on'); hold(null); }; });
+addEventListener('blur', () => held && hold(null));
+const KEYS = { ArrowUp: 'F', ArrowDown: 'B', ArrowLeft: 'CCW', ArrowRight: 'CW' }; addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' || e.repeat) return; if (KEYS[e.key]) { e.preventDefault(); spd = 160; hold(KEYS[e.key]); } if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); pause(true); } }); addEventListener('keyup', (e) => { if (KEYS[e.key]) hold(null); });
+// ---- live data
+let R0 = null;
+async function robot() {
+  try { const r = R0 = await api('/api/robot'); room.update(r); id('say').textContent = Room.say(r); id('see').textContent = r.visible.length ? 'شايف ' + r.visible.map((m) => Room.AR[(r.targets.find((t) => t.id === m.id) || {}).key] || m.name).filter((x, i, a) => a.indexOf(x) === i).join(' و') : ''; } catch (_) { id('say').textContent = 'السيرفر مو عم يرد. تأكدوا إنو اللابتوب شغّال وعلى نفس الشبكة'; }
+}
+async function slow() {
+  try {
+    const [c, v, s, g] = await Promise.all([api('/api/camera'), api('/api/voice'), api('/api/stats'), api('/api/guard')]), r = R0 || {};
+    const p = [[r.robot_url ? r.link_ok : null, r.robot_url ? (r.link_ok ? `السيارة واصلة${r.car?.rssi ? (r.car.rssi > -67 ? '، إشارة قوية' : r.car.rssi > -78 ? '، إشارة وسط' : '، إشارة ضعيفة') : ''}` : 'السيارة مو واصلة. شغّلوها وتأكدوا إنها على شبكة h') : 'محاكاة بلا سيارة'], [c.online, c.online ? 'الكاميرا شغّالة' : 'الكاميرا مو شغّالة'], [c.online ? c.light > 45 : null, c.online ? (c.light > 45 ? 'الضو منيح' : 'المكان معتم') : 'الضو']];
+    if (r.robot_url && r.link_ok && !r.smooth) p.push([false, 'ارفعوا كود السيارة الجديد OPALS v20']);
+    else if (r.robot_url && r.link_ok && r.car?.ver && r.car.ver < 20) p.push([true, 'ارفعوا كود السيارة OPALS v20 ليوقف قبل العائق بـ 10 سم']);
+    id('parts').innerHTML = p.map(([k, t]) => `<span class="${k === null ? '' : k ? 'ok' : 'bad'}">${t}</span>`).join('');
+    const img = id('pic'); if (c.online && img.hidden) { img.hidden = false; id('off').hidden = true; img.src = '/video_feed?t=' + Date.now(); img.onerror = () => { img.hidden = true; id('off').hidden = false; }; } if (!c.online) { img.hidden = true; id('off').hidden = false; }
+    id('lux').textContent = c.online && c.people_now ? `${c.people_now} قدامه` : '';
+    id('cash').innerHTML = moneyBig(s.revenue); id('sum').textContent = `${s.orders} طلب، ${s.visitors} زائر، ${s.active} عم ينطبخوا هلأ`;
+    const h = s.hourly_orders, now = new Date().getHours(), from = Math.max(0, now - 11), x = h.slice(from, from + 12), top = Math.max(3, ...x);
+    id('hours').innerHTML = x.map((n, i) => { const y = 122 * n / top; return `<rect x="${i * 40 + 5}" y="${(128 - Math.max(3, y)).toFixed(1)}" width="30" height="${Math.max(3, y).toFixed(1)}" rx="6" fill="${from + i === now ? '#ffb45a' : '#9cc9de'}"><title>${from + i}:00 · ${n}</title></rect>`; }).join(''); id('hl').innerHTML = `<span>${from}:00</span><span>${Math.min(23, from + 11)}:00</span>`;
+    const m = Math.max(1, ...s.top_items.map((t) => t.qty)); id('top').innerHTML = s.top_items.slice(0, 4).map((t) => `<div class="tp">${dishPic(t.name, t.emoji)}<div>${esc(Object.values(menu).find((z) => z.name === t.name)?.name_ar || t.name)}<u style="width:${100 * t.qty / m}%"></u></div><span class="num">${t.qty}</span></div>`).join('') || 'أول طلب بيظهر هون.';
+    guardOn = g.active; document.querySelector('[data-a=guard]').classList.toggle('on', guardOn); lightOn = lightOn || !!c.senses?.lamp;
+  } catch (_) {}
+}
+async function orders() { const a = await api('/api/orders?limit=6'); id('orders').innerHTML = a.map((o) => `<div class="or ${o.status}"><div class="p">${o.items.slice(0, 3).map((i) => dishPic(i.name, i.emoji)).join('')}</div><div><b>طاولة ${o.table_no}</b><small class="num">${money(o.total)}</small></div><em>${ST[o.status]}</em></div>`).join('') || 'لسا ما في طلبات اليوم.'; const act = await api('/api/orders?active=1'), n = {}; act.forEach((o) => { n['table' + o.table_no] = (n['table' + o.table_no] || 0) + 1; }); room.plates(n); }
+(async () => {
+  await loadConfig(); (await api('/api/menu')).forEach((m) => { menu[m.id] = m; });
+  room = Room.mount(id('map'), { onGo: (k, n) => run(() => api('/api/robot/goto', { target: k }), 'رايح ' + Room.to(n)) });
+  await robot(); slow(); orders(); setInterval(robot, 350); setInterval(slow, 2500);
+  live((t, d) => { if (t === 'show') held_(d); if (/^order/.test(t)) { orders(); if (t === 'order_new') say(`🧾 طلب جديد من طاولة ${d.table_no}`); } if (t === 'robot' && d.kind !== 'start') say('🤖 ' + (d.kind === 'arrived' ? 'وصل ' + Room.to(Room.AR[d.target] || '') : d.kind === 'lost' ? 'ما لقى المكان، رجع عالاستقبال' : d.text.replace(/^\S+ /, ''))); if (t === 'notice') say(d.text); if (t === 'guard_alert' || t === 'alert') say('🚨 ' + (d.text || 'تنبيه حراسة')); if (t === 'visit') say(`🚪 دخل ${d.people} زباين`); });
+})();
+</script>
+</body>
+</html>

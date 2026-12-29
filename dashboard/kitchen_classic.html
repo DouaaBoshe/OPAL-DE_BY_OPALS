@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kitchen · Opalide</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { background: #0b1220; color: #e2e8f0; min-height: 100vh; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #1e293b; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 22px; }
+  .clock { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; margin-left: auto; }
+  .sound { background: #1e293b; color: #e2e8f0; padding: 9px 14px; border-radius: 10px; font-weight: 700; }
+  .sound.on { background: #14532d; color: #bbf7d0; }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; padding: 16px; align-items: start; }
+  @media (max-width: 900px) { .board { grid-template-columns: 1fr; } }
+  .col { background: #111a2e; border-radius: 18px; padding: 12px; min-height: 60vh; }
+  .col h2 { margin: 4px 6px 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; text-transform: uppercase; letter-spacing: .8px; }
+  .col h2 .n { margin-left: auto; background: #1e293b; padding: 3px 11px; border-radius: 999px; font-size: 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .ticket { background: #f8fafc; color: var(--ink); border-radius: 16px; padding: 14px; margin-bottom: 12px; border-top: 6px solid var(--st-new); animation: pop .3s ease-out; }
+  .ticket.preparing { border-top-color: var(--st-preparing); }
+  .ticket.ready { border-top-color: var(--st-ready); }
+  @keyframes pop { from { transform: scale(.94); opacity: 0; } }
+  .t-head { display: flex; align-items: baseline; gap: 10px; }
+  .t-head .id { font-size: 22px; font-weight: 900; }
+  .t-head .tbl { font-size: 15px; font-weight: 800; background: var(--ink); color: #fff; padding: 3px 10px; border-radius: 8px; }
+  .t-head .age { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .age.late { color: var(--danger); }
+  .items { margin: 12px 0 8px; }
+  .items div { font-size: 18px; font-weight: 700; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  .items div b { display: inline-block; min-width: 38px; color: var(--brand); }
+  .note { background: #fef3c7; border-radius: 10px; padding: 8px 10px; font-weight: 700; margin-bottom: 8px; }
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .actions .btn { flex: 1; padding: 13px; font-size: 15px; }
+  .empty { color: #64748b; }
+  .conn { font-size: 12px; font-weight: 700; }
+  .rpwrap { margin: 16px 16px 0; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>👨‍🍳 Kitchen</h1>
+  <span class="live" id="conn">LIVE</span>
+  <button class="sound" id="soundBtn">🔇 Turn sound on</button>
+  <div class="clock" id="clock"></div>
+</div>
+<div class="rpwrap"><div id="robotPanel"></div></div>
+<div class="board">
+  <section class="col"><h2><span class="dot" style="background:var(--st-new)"></span>New<span class="n" id="n-new">0</span></h2><div id="c-new"></div></section>
+  <section class="col"><h2><span class="dot" style="background:var(--st-preparing)"></span>Preparing<span class="n" id="n-preparing">0</span></h2><div id="c-preparing"></div></section>
+  <section class="col"><h2><span class="dot" style="background:var(--st-ready)"></span>Ready for robot<span class="n" id="n-ready">0</span></h2><div id="c-ready"></div></section>
+</div>
+
+<script src="/static/common.js"></script>
+<script src="/static/robot_panel.js"></script>
+<script>
+let orders = [];
+let soundOn = false;
+let audio = null;
+
+function beep() {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime;
+  [0, 0.18, 0.36].forEach((d, i) => {
+    const o = audio.createOscillator();
+    const g = audio.createGain();
+    o.frequency.value = i === 2 ? 1175 : 880;
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.3, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.15);
+    o.connect(g).connect(audio.destination);
+    o.start(t + d);
+    o.stop(t + d + 0.16);
+  });
+}
+
+$('#soundBtn').onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  $('#soundBtn').textContent = soundOn ? '🔔 Sound on' : '🔇 Turn sound on';
+  $('#soundBtn').classList.toggle('on', soundOn);
+  if (soundOn) beep();
+};
+
+const NEXT = {
+  new: [['preparing', 'Start cooking', 'warn']],
+  preparing: [['ready', 'Ready ✓', '']],
+  ready: [['served', 'Served ✓', 'light']],
+};
+
+let robotAtKitchen = false;
+setInterval(async () => {
+  try {
+    const v = await api('/api/voice');
+    const at = v.state === 'at_kitchen';
+    if (at !== robotAtKitchen) { robotAtKitchen = at; render(); }
+  } catch (_) { /* offline */ }
+}, 1500);
+
+function ticket(o) {
+  const mins = (Date.now() - new Date(o.created_at)) / 60000;
+  const btns = (NEXT[o.status] || []).map(([s, label, cls]) =>
+    `<button class="btn ${cls}" data-id="${o.id}" data-s="${s}">${label}</button>`).join('');
+  const robot = o.status === 'ready' && o.table_no >= 1 && o.table_no <= TABLES
+    ? (robotAtKitchen
+        ? `<button class="btn" style="background:#2563eb" data-robot="${o.table_no}" data-order="${o.id}" data-act="loaded">✅ Food is on the robot → Table ${o.table_no}</button>`
+        : `<button class="btn" data-robot="${o.table_no}" data-order="${o.id}" data-act="call">🤖 Call robot for Table ${o.table_no}</button>`) : '';
+  const cancel = o.status === 'new' ? `<button class="btn danger sm" style="flex:0" data-id="${o.id}" data-s="cancelled" title="Cancel">✕</button>` : '';
+  return `<div class="ticket ${o.status}">
+    <div class="t-head"><span class="id">#${o.id}</span><span class="tbl">Table ${o.table_no}</span>
+      <span class="age ${mins > 15 ? 'late' : ''}">⏱ ${since(o.created_at)}</span></div>
+    <div class="items">${o.items.map((i) => `<div><b>${i.qty}×</b>${esc(i.emoji)} ${esc(i.name)}</div>`).join('')}</div>
+    ${o.note ? `<div class="note">📝 ${esc(o.note)}</div>` : ''}
+    ${robot ? `<div class="actions">${robot}</div>` : ''}
+    <div class="actions">${btns}${cancel}</div>
+  </div>`;
+}
+
+function render() {
+  for (const s of ['new', 'preparing', 'ready']) {
+    const list = orders.filter((o) => o.status === s);
+    $('#n-' + s).textContent = list.length;
+    $('#c-' + s).innerHTML = list.map(ticket).join('') || '<div class="empty">Nothing here</div>';
+  }
+}
+
+async function load() {
+  orders = await api('/api/orders?active=1');
+  render();
+}
+
+document.addEventListener('click', async (e) => {
+  const r = e.target.closest('button[data-robot]');
+  if (r) {
+    try {
+      await api('/api/robot/job', { action: r.dataset.act, table: +r.dataset.robot, order_id: +r.dataset.order });
+      toast(r.dataset.act === 'loaded' ? `🤖 Taking the food to Table ${r.dataset.robot}` : '📣 Robot is coming to the kitchen (kitchen jobs go first)');
+    } catch (_) { toast('Could not call the robot'); }
+    return;
+  }
+  const b = e.target.closest('button[data-s]');
+  if (!b) return;
+  if (b.dataset.s === 'cancelled' && !confirm('Cancel order #' + b.dataset.id + '?')) return;
+  b.disabled = true;
+  try { await api(`/api/orders/${b.dataset.id}/status`, { status: b.dataset.s }); }
+  catch (_) { toast('Could not update the order'); b.disabled = false; }
+});
+
+function tick() {
+  $('#clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+(async () => {
+  await loadConfig();
+  await load();
+  tick();
+  setInterval(tick, 1000);
+  setInterval(render, 15000);
+  RobotPanel.mount($('#robotPanel'), { theme: 'dark' });
+  live((type, data) => {
+    if (type === 'order_new') { beep(); toast(`New order #${data.id} · Table ${data.table_no}`); load(); }
+    if (type === 'order_update') load();
+    if (type === 'robot') toast(data.text);
+    if (type === 'notice') { beep(); toast(data.text); }
+  }, (ok) => {
+    $('#conn').classList.toggle('off', !ok);
+    $('#conn').textContent = ok ? 'LIVE' : 'OFFLINE';
+    if (ok) load();
+  });
+})();
+</script>
+</body>
+</html>

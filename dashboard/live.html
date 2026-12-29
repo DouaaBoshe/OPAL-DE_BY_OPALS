@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#030a10">
+<title>Opalide</title>
+<style>
+  @font-face{font-family:Alex;src:url(/static/fonts/alexandria-arabic-wght-normal.woff2) format("woff2");font-weight:100 900;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+  @font-face{font-family:Alex;src:url(/static/fonts/alexandria-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:#030a10;color:#e9f7fd;font-family:Alex,system-ui,"Noto Sans Arabic",sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #stage{position:fixed;inset:0;background:radial-gradient(75% 90% at 50% 45%,#0a2536 0,#05121c 55%,#02070c 100%);transition:background .5s}
+  #dust{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.lamp #dust{opacity:0}
+  #plan{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));font-size:13px;color:#ffd48a;opacity:0;transition:opacity .4s}#plan.on{opacity:.9}
+  #face{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+  #cap{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(86vw,900px);text-align:center;pointer-events:none;font-weight:600;font-size:clamp(15px,2.6vmin + 6px,26px);line-height:1.45}
+  #cap div{opacity:0;transition:opacity .5s;text-shadow:0 1px 8px #000;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+  #cap .on{opacity:.94}#you{color:#8ab4c8;font-size:.82em;-webkit-line-clamp:1!important}
+  #state{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-weight:700;font-size:clamp(15px,3vmin + 4px,24px);padding:.3em 1em;border-radius:2em;background:rgba(10,37,54,.72);max-width:76vw;text-align:center;transition:opacity .6s}
+  #state.dim{opacity:0}
+  .corner{position:absolute;top:max(10px,env(safe-area-inset-top));border:0;border-radius:16px;min-width:52px;height:52px;padding:0 16px;font:700 17px Alex,system-ui,"Noto Sans Arabic";background:rgba(18,58,78,.75);color:#dff3fb}
+  #openMenu{right:max(12px,env(safe-area-inset-right))}#gear{left:max(12px,env(safe-area-inset-left));font-size:22px;opacity:.55}#hold{left:calc(max(12px,env(safe-area-inset-left)) + 64px)}#hold.go{background:#17c48b;color:#04251a}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #35c8f5;outline-offset:2px}
+  video{position:absolute;width:2px;height:2px;opacity:.01;bottom:0;left:0;pointer-events:none}
+  .hidden{display:none!important}
+  /* the screen as a lamp when it is dark */
+  .lamp #stage{background:#fffdf6}
+  .lamp #cap div,.lamp #state{text-shadow:none;color:#10232e}.lamp #state{background:rgba(255,255,255,.8)}
+  .lamp .corner{background:#e4eef2;color:#17303d}
+  #panel{position:fixed;inset:0;z-index:15;background:rgba(2,8,13,.86);display:grid;place-items:center;overflow:auto;padding:14px}
+  #panel .in{width:min(94vw,480px);background:#0b2231;border-radius:22px;padding:20px;display:grid;gap:12px;color:#e9f7fd}
+  #panel h2{margin:0;font-size:20px}#panel label{display:grid;gap:6px;font-weight:600;font-size:15px}
+  #panel input[type=password],#panel select{width:100%;padding:13px;border-radius:12px;border:1px solid #2c5a72;background:#06141e;color:#fff;font-size:16px;direction:ltr}
+  #panel .row{display:flex;align-items:center;gap:12px}#panel .row input{width:26px;height:26px;flex:none}
+  #panel button{border:0;border-radius:14px;padding:14px;font:700 17px Alex,system-ui,"Noto Sans Arabic";background:#1a9ac4;color:#fff}#panel button.alt{background:#1f4153}
+  #panel small{color:#9dc0cf;font-weight:500;line-height:1.5}
+  #menuBox{position:fixed;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column}
+  #menuBox button{border:0;padding:14px;font:700 18px Alex,system-ui,"Noto Sans Arabic";background:#0b2231;color:#fff}
+  #menuFrame{flex:1;border:0;width:100%}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="dust"></canvas>
+  <svg id="face" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="وش الروبوت">
+    <defs>
+      <radialGradient id="gi" cx=".5" cy=".5" r=".5"><stop offset=".5" stop-color="#1c93cf"/><stop offset=".72" stop-color="#36c6f4"/><stop offset=".88" stop-color="#7beaff"/><stop offset=".95" stop-color="#d9b8ff"/><stop offset="1" stop-color="#9df7e6"/></radialGradient>
+      <radialGradient id="gg" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#2fc4f5" stop-opacity=".42"/><stop offset="1" stop-color="#2fc4f5" stop-opacity="0"/></radialGradient>
+      <radialGradient id="gc" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#35c8f5" stop-opacity=".75"/><stop offset="1" stop-color="#35c8f5" stop-opacity="0"/></radialGradient>
+      <clipPath id="cl"><path id="clL"/></clipPath><clipPath id="cr"><path id="clR"/></clipPath>
+    </defs>
+    <g id="head">
+      <g id="eyeL"><circle class="glow" r="165" fill="url(#gg)"/><g clip-path="url(#cl)"><circle class="iris" r="104" fill="url(#gi)"/><g class="fib"></g><g class="pu"><circle class="pup" r="58" fill="#02070c"/><circle class="h1" cx="22" cy="-28" r="20" fill="#fff"/><circle class="h2" cx="-22" cy="26" r="9" fill="#fff" opacity=".85"/></g></g><path class="hap" fill="none" stroke="#55d6fb" stroke-width="30" stroke-linecap="round"/><path class="heart" fill="#55d6fb" d="M0 78C-130-6-86-112 0-48 86-112 130-6 0 78Z"/></g>
+      <g id="eyeR"><circle class="glow" r="165" fill="url(#gg)"/><g clip-path="url(#cr)"><circle class="iris" r="104" fill="url(#gi)"/><g class="fib"></g><g class="pu"><circle class="pup" r="58" fill="#02070c"/><circle class="h1" cx="22" cy="-28" r="20" fill="#fff"/><circle class="h2" cx="-22" cy="26" r="9" fill="#fff" opacity=".85"/></g></g><path class="hap" fill="none" stroke="#55d6fb" stroke-width="30" stroke-linecap="round"/><path class="heart" fill="#55d6fb" d="M0 78C-130-6-86-112 0-48 86-112 130-6 0 78Z"/></g>
+      <path id="brL" fill="none" stroke="#6fdcfb" stroke-width="16" stroke-linecap="round"/><path id="brR" fill="none" stroke="#6fdcfb" stroke-width="16" stroke-linecap="round"/>
+      <ellipse id="chL" cx="196" cy="352" rx="86" ry="34" fill="url(#gc)"/><ellipse id="chR" cx="804" cy="352" rx="86" ry="34" fill="url(#gc)"/>
+      <path id="mouth" fill="#0c4a63" stroke="#6fdcfb" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+      <g id="dots" fill="#6fdcfb"><circle cx="455" cy="428" r="9"/><circle cx="500" cy="428" r="9"/><circle cx="545" cy="428" r="9"/></g>
+    </g>
+  </svg>
+  <button id="openMenu" class="corner">📋 المنيو</button>
+  <button id="gear" class="corner" aria-label="الإعدادات">⚙</button>
+  <button id="hold" class="corner">⏸ وقّف</button>
+  <div id="state">المسي الروبوت مرة وحدة</div>
+  <div id="cap"><div id="you"></div><div id="bot"></div></div>
+  <div id="plan">🛟 وضع الاحتياط: شغّال بلا Gemini</div>
+  <video id="video" playsinline muted autoplay></video>
+</div>
+<div id="panel" class="hidden"><div class="in">
+  <h2>إعدادات الروبوت</h2>
+  <label>مفتاح Gemini<input id="key" type="password" placeholder="Gemini API key" autocomplete="off"></label>
+  <label>صوت الروبوت<select id="voice"></select></label>
+  <label>شخصيته<select id="mind"><option value="fun">مرح وظريف</option><option value="story">حكواتي: قصص وألغاز</option><option value="calm">راقي وهادي</option></select></label>
+  <label class="row"><input id="focus" type="checkbox"> وضع الشغل: ردود قصيرة وبيرجع دايماً للخطوة (بلاه: دردشة حرة)</label>
+  <label class="row"><input id="lead" type="checkbox"> يفتح هو حديث إذا صار هدوء وفي ناس قدامه</label>
+  <label class="row"><input id="barge" type="checkbox"> فيكي تقاطعيه وهو عم يحكي</label>
+  <small>إذا صار يقاطع حاله من صوته، شيلي هالصح.</small>
+  <label class="row"><input id="noisy" type="checkbox"> المكان ضجة (قاعة، معرض)</label>
+  <small>بيصير يرد بس على الصوت القريب والواضح.</small>
+  <button id="saveSet">حفظ وتشغيل</button>
+  <div class="row"><button id="mute" class="alt" style="flex:1">🎤 كتم المايك</button><button id="tone" style="flex:1">🔊 جرّبي الصوت</button><button id="lampBtn" class="alt" style="flex:1">💡 جرّبي الضو</button></div>
+  <button id="beep" class="alt">🔊 جرّبي الصوت</button>
+  <small id="diag"></small>
+  <button id="closeSet" class="alt">إغلاق</button>
+</div></div>
+<div id="menuBox" class="hidden"><button id="closeMenu">🤖 ارجع للروبوت</button><iframe id="menuFrame" title="المنيو"></iframe></div>
+
+<script>
+'use strict';
+// ===================================================================== settings
+// Best model first. If one is not available for the key, or refuses the full setup, the next line is tried by itself.
+// (full = with Google Search and endless session, basic = the plain setup every Live model accepts)
+const TRIES = [['gemini-4-live', 1], ['gemini-4-live', 0], ['gemini-live-1', 1], ['gemini-3.8-live', 1], ['gemini-3.8-live', 0],
+  ['gemini-3.1-flash-live-preview', 0], ['gemini-2.5-flash-native-audio-preview-12-2025', 0]];
+const VOICES = { Puck: 'Puck · مرح', Charon: 'Charon · هادي وعميق', Orus: 'Orus · واثق', Fenrir: 'Fenrir · متحمس', Zephyr: 'Zephyr · خفيف ومشرق', Kore: 'Kore · أنثوي واثق', Aoede: 'Aoede · أنثوي ناعم', Leda: 'Leda · أنثوي شبابي' };
+const $ = (id) => document.getElementById(id);
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+const read = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+let ws, ready = false, running = false, muted = false, tryIdx = 0, handle = null, retry = 0, goingAway = false;
+let menu = [], tables = 3, about = '', turnIn = '', turnOut = '', newTurn = true, skipTurn = false, wasCut = false, handled = false, genDone = false, owed = 0, bornAt = 0;
+let work = read('gfocus', '1') === '1';                          // work mode: short answers, always back to the job. Off: free chat
+let paused = false, showOn = false, showOpen = false;                       // the pause switch, and the rehearsed show (showtime.py)
+const hushed = () => paused || (showOn && !showOpen);                       // now the robot must not talk by itself or listen to the room
+let moving = false, lamp = false, blocked = 0, linkLost = false, lastTalk = Date.now();
+
+$('key').value = read('gkey');
+$('voice').innerHTML = Object.entries(VOICES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('voice').value = VOICES[read('gvoice')] ? read('gvoice') : 'Puck';
+$('mind').value = read('gmind') || 'fun'; $('lead').checked = read('glead2', '0') === '1'; $('focus').checked = work;
+$('barge').checked = read('gbarge', '1') === '1';
+$('noisy').checked = read('gnoisy', '0') === '1';
+
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+};
+let stT;
+const state = (t, keep) => { const e = $('state'); e.textContent = t; e.classList.remove('dim'); clearTimeout(stT); if (!keep) stT = setTimeout(() => e.classList.add('dim'), 2200); };
+let capT;
+const caption = (who, t) => { $(who).textContent = t; $(who).classList.toggle('on', !!t); clearTimeout(capT); capT = setTimeout(() => { $('you').classList.remove('on'); $('bot').classList.remove('on'); }, 7000); };
+
+// ===================================================================== the face
+const Face = (() => {
+  // o eye open, w wide eyes, by brow height, bt brow tilt (+ worried, - determined), c mouth curve, m mouth open, x/y look, h happy eyes, k cheeks, p pupil, t head tilt
+  const base = { ol: 1, or: 1, w: 1, by: 0, bt: 0, c: .75, m: 0, mw: 1, x: 0, y: 0, h: 0, k: .8, p: 1, t: 0, u: 0 };
+  const M = {
+    off: { ol: .10, or: .10, c: .3, k: .3, by: 10 }, connect: { ol: .55, or: .55, c: .4, y: .1 },
+    idle: {}, listen: { w: 1.07, by: -14, c: .6, p: 1.1, t: 1.6 }, think: { ol: .86, or: .74, x: .55, y: -.62, by: -8, bt: -.15, c: .15, mw: .5, t: -2 },
+    talk: { c: .8, by: -5 }, happy: { h: 1, c: 1.15, k: 1.25, by: -12 }, love: { h: 2, c: 1.15, k: 1.4, by: -10 },
+    laugh: { h: 1, c: 1.2, m: .75, k: 1.4, by: -18 }, sorry: { bt: .75, by: -6, c: -.25, ol: .84, or: .84, y: .25, mw: .7 },
+    curious: { by: -16, bt: .1, ol: 1, or: .88, t: 3, c: .45, mw: .7 }, wow: { w: 1.14, by: -34, p: .8, c: .1, m: .55, mw: .42 },
+    move: { by: -2, bt: -.28, c: .7, ol: .92, or: .92 }, dark: { w: 1.1, p: 1.34, by: -20, bt: .5, c: .05, mw: .6 },
+    please: { bt: .8, by: -16, w: 1.08, p: 1.25, c: .35, mw: .6, y: -.1 }, lost: { bt: .55, c: -.35, mw: .7, y: .3, ol: .8, or: .8 },
+    sleep: { ol: .07, or: .07, c: .5, by: 14, y: .2, k: .9 }, wink: { or: .06, c: 1.1, by: -8, k: 1.2 }, poke: { ol: .3, or: .3, c: 1, m: .3, by: 6, k: 1.3 },
+  };
+  const s = { ...base }, q = (r, c) => r.querySelector(c), E = ['L', 'R'].map((d) => { const g = $('eye' + d); return { g, pu: q(g, '.pu'), pup: q(g, '.pup'), hap: q(g, '.hap'), heart: q(g, '.heart'), clip: $('cl' + d), br: $('br' + d), gl: q(g, '.glow'), iris: q(g, '.iris'), fib: q(g, '.fib') }; });
+  let mood = 'off', flash = null, flashT = 0, blink = 0, nextBlink = 1500, sx = 0, sy = 0, nextLook = 0, last = performance.now(), gx = 0, gy = 0, gazeT = 0, vol = 0;
+  const f = (n) => n.toFixed(1);
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (flash && now > flashT) flash = null;
+    const name = flash || mood, G = { ...base, ...M[name] }, t = now / 1000;
+    vol += ((typeof Audio2 === 'undefined' ? 0 : Audio2.level()) - vol) * (1 - Math.exp(-26 * dt));
+    // eyes that live: small jumps, follow whoever moves in front, wander when nothing happens
+    if (now > nextLook) { const calm = name === 'idle' || name === 'move'; sx = (Math.random() - .5) * (calm ? .9 : .16); sy = (Math.random() - .5) * (calm ? .4 : .12); nextLook = now + (calm ? 900 + Math.random() * 2600 : 500 + Math.random() * 1200); }
+    const see = now - gazeT < 1500 && name !== 'think' && name !== 'sleep' && name !== 'off';
+    G.x += see ? gx : sx; G.y += see ? gy : sy;
+    if (name === 'talk' || vol > .03) { G.m = Math.max(G.m, clamp(vol * 1.5, 0, 1)); G.mw = lerp(G.mw, .82 + .18 * Math.sin(t * 9), .6); G.by -= vol * 12; }
+    if (name === 'listen') G.t += Math.sin(t * 1.7) * 1.1;
+    if (name === 'sleep') G.u = Math.sin(t * 1.3) * 8;
+    if (name === 'laugh') G.u = Math.abs(Math.sin(t * 15)) * -12;
+    if (name === 'please') G.t += Math.sin(t * 2.4) * 2;
+    if (name === 'dark') G.x += Math.sin(t * 1.9) * .5;
+    G.u += Math.sin(t * 1.5) * 3;
+    for (const k in s) { const v = k === 'm' ? 30 : k === 'x' || k === 'y' ? 17 : k === 'h' ? 14 : 10; s[k] += (G[k] - s[k]) * (1 - Math.exp(-v * dt)); }
+    if (now > nextBlink) { blink = now; nextBlink = now + (Math.random() < .18 ? 260 : 2200 + Math.random() * 3600); }
+    const b = now - blink < 150 ? Math.abs(Math.cos((now - blink) / 150 * Math.PI)) : 1;
+    $('head').setAttribute('transform', `translate(${f(s.x * 9)} ${f(s.u + s.y * 7)}) rotate(${f(s.t)} 500 250)`);
+    const heart = clamp(s.h - 1, 0, 1), hap = clamp(s.h, 0, 1) * (1 - heart);
+    E.forEach((e, i) => {
+      const side = i ? 1 : -1, o = (i ? s.or : s.ol) * b, r = 106 * s.w, H = Math.max(4, r * o);
+      e.g.setAttribute('transform', `translate(${500 + side * 205} 222)`);
+      const Lw = Math.max(4, r * Math.min(1, o * 1.7)), R4 = r + 4; e.clip.setAttribute('d', `M${-R4} 0C${-R4} ${f(-H * .74)} ${f(-R4 * .56)} ${f(-H * 1.03)} 0 ${f(-H * 1.03)}C${f(R4 * .56)} ${f(-H * 1.03)} ${R4} ${f(-H * .74)} ${R4} 0C${R4} ${f(Lw * .56)} ${f(R4 * .56)} ${f(Lw * 1.03)} 0 ${f(Lw * 1.03)}C${f(-R4 * .56)} ${f(Lw * 1.03)} ${-R4} ${f(Lw * .56)} ${-R4} 0Z`);
+      const shut = o < .2 && hap + heart <= .5, vis = hap + heart > .5 || shut ? 0 : 1;
+      e.iris.setAttribute('opacity', vis); e.fib.setAttribute('opacity', vis); e.pu.setAttribute('opacity', vis); e.iris.setAttribute('r', f(104 * s.w));
+      e.pu.setAttribute('transform', `translate(${f(-side * 14 + s.x * 34)} ${f(s.y * 32)})`); e.pup.setAttribute('r', f(56 * s.p));
+      e.gl.setAttribute('opacity', f(.35 + .65 * Math.min(1, o)));
+      e.hap.setAttribute('opacity', hap > .5 || shut ? 1 : 0); e.hap.setAttribute('stroke-width', shut ? 20 : 30); e.hap.setAttribute('d', shut ? 'M-84 4Q0 62 84 4' : `M-78 26Q0 ${f(-34 - 66 * hap)} 78 26`);
+      e.heart.setAttribute('opacity', heart > .5 ? 1 : 0); e.heart.setAttribute('transform', `scale(${f(1 + .08 * Math.sin(t * 7))})`);
+      const y = 74 + s.by - (i ? 0 : 0) + (1 - Math.min(1, o)) * 8, tilt = s.bt * 26, cx = 500 + side * 200;
+      e.br.setAttribute('d', `M${cx - 50} ${f(y + side * tilt * .5 + 8)}Q${cx} ${f(y - 15)} ${cx + 50} ${f(y - side * tilt * .5 + 8)}`);
+    });
+    const w = 66 * s.mw * (1 - .12 * s.m), my = 366, cv = 30 * s.c, op = 62 * s.m;
+    $('mouth').setAttribute('d', `M${f(500 - w)} ${my}Q500 ${f(my + cv * 1.5 * (1 - .75 * s.m))} ${f(500 + w)} ${my}` + (s.m > .04 ? `C${f(500 + w * 1.02)} ${f(my + cv + op * 1.25)} ${f(500 - w * 1.02)} ${f(my + cv + op * 1.25)} ${f(500 - w)} ${my}Z` : ''));
+    $('mouth').setAttribute('fill-opacity', s.m > .04 ? 1 : 0);
+    $('chL').setAttribute('opacity', f(clamp(s.k * .8, 0, 1))); $('chR').setAttribute('opacity', f(clamp(s.k * .8, 0, 1)));
+    [...$('dots').children].forEach((c, i) => c.setAttribute('opacity', name === 'think' || name === 'connect' ? f(.25 + .75 * Math.max(0, Math.sin(t * 6 - i * .9))) : 0));
+    requestAnimationFrame(frame);
+  }
+  const lerp = (a, b, k) => a + (b - a) * k;
+  requestAnimationFrame(frame);
+  return { set(m) { mood = m; }, get mood() { return mood; }, flash(m, ms = 1600) { flash = m; flashT = performance.now() + ms; }, get now() { return flash || mood; }, look(x, y) { gx = clamp(x, -1, 1); gy = clamp(y, -1, 1); gazeT = performance.now(); } };
+})();
+
+// opal dust around the face, light rings that follow the voice, and a little wake-up show
+const Dust = (() => {
+  const cv = $('dust'), c = cv.getContext('2d'), C = ['#35c8f5', '#7beaff', '#9df7e6', '#d9b8ff', '#ffb8dc', '#ffe0a8'];
+  const P = Array.from({ length: 64 }, (_, i) => ({ a: Math.random() * 6.28, r: .28 + Math.random() * .75, s: (.02 + Math.random() * .05) * (i % 2 ? 1 : -1), z: .8 + Math.random() * 2.4, c: C[i % 6], f: Math.random() * 6.28 }));
+  let W = 0, H = 0, lv = 0, wake = 0, last = 0; const rings = [];
+  const size = () => { const k = Math.min(1.5, devicePixelRatio || 1); W = cv.width = innerWidth * k; H = cv.height = innerHeight * k; };
+  addEventListener('resize', size); size();
+  document.querySelectorAll('.fib').forEach((g) => { g.innerHTML = Array.from({ length: 36 }, (_, i) => { const a = i * 10 * Math.PI / 180, r1 = 62 + (i * 7) % 9, r2 = 84 + (i * 13) % 15; return `<path d="M${(r1 * Math.cos(a)).toFixed(1)} ${(r1 * Math.sin(a)).toFixed(1)}L${(r2 * Math.cos(a + .05)).toFixed(1)} ${(r2 * Math.sin(a + .05)).toFixed(1)}" stroke="${i % 3 ? '#bdf4ff' : '#e6ccff'}" stroke-width="${i % 2 ? 2 : 3.4}" stroke-linecap="round" opacity=".5"/>`; }).join(''); });
+  function draw(t) {
+    requestAnimationFrame(draw);
+    if (t - last < 32 || lamp || document.hidden) return; const dt = Math.min(.1, (t - last) / 1000); last = t;
+    const v = Audio2.level(), S = Math.min(W, H * 1.9) / 2, burst = Math.max(0, 1 - (t - wake) / 2200);
+    if (v > .3 && v > lv + .1 && rings.length < 5) rings.push({ t, c: C[Math.floor(Math.random() * 6)] }); lv += (v - lv) * .2;
+    c.clearRect(0, 0, W, H); c.globalCompositeOperation = 'lighter';
+    for (let i = rings.length - 1; i >= 0; i--) { const k = (t - rings[i].t) / 1500; if (k >= 1) { rings.splice(i, 1); continue; } c.globalAlpha = .28 * (1 - k); c.strokeStyle = rings[i].c; c.lineWidth = 7 * (1 - k) + 1; c.beginPath(); c.ellipse(W / 2, H * .48, S * (.55 + k * .75), H * (.38 + k * .5), 0, 0, 7); c.stroke(); }
+    for (const p of P) {
+      p.a += p.s * dt * (1 + lv * 9 + burst * 30); const R = p.r * (1 + lv * .1) * (1 - burst * .75), x = W / 2 + Math.cos(p.a) * R * S, y = H * .48 + Math.sin(p.a) * R * H * .56;
+      c.globalAlpha = (.25 + .3 * Math.sin(t / 900 + p.f) + lv * .3 + burst * .4) * (running ? 1 : .55); if (c.globalAlpha <= 0) continue;
+      c.fillStyle = p.c; const z = p.z * W / 1000 * (1.2 + burst * 2); c.beginPath(); c.arc(x, y, z, 0, 7); c.fill();
+    }
+    c.globalAlpha = 1; document.querySelectorAll('.fib').forEach((g, i) => g.setAttribute('transform', `rotate(${(t / 160 * (i ? -1 : 1)).toFixed(1)})`));
+  }
+  setTimeout(() => requestAnimationFrame(draw), 0);
+  return { boot() { wake = performance.now(); for (let i = 0; i < 3; i++) rings.push({ t: wake + i * 180, c: C[i * 2] }); Face.flash('wow', 1300);
+    try { [523, 659, 784, 1047].forEach((f, i) => { const o = outCtx.createOscillator(), g = outCtx.createGain(), at = outCtx.currentTime + .1 + i * .13; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.12, at + .02); g.gain.exponentialRampToValueAtTime(.001, at + .6); o.connect(g); g.connect(outCtx.destination); o.start(at); o.stop(at + .7); }); } catch (_) {} } };
+})();
+
+function setLamp(on) {
+  lamp = on; document.body.classList.toggle('lamp', on);
+  const c = on ? { a: '#0b2a3a', b: '#123d52' } : { a: '#6fdcfb', b: '#55d6fb' };
+  ['brL', 'brR', 'mouth'].forEach((i) => $(i).setAttribute('stroke', c.a));
+  document.querySelectorAll('.hap').forEach((e) => e.setAttribute('stroke', c.b));
+  document.querySelectorAll('.glow').forEach((e) => { e.style.display = on ? 'none' : ''; });
+  cameraLight(on);
+}
+
+// one place decides what the face shows, the most important thing first
+function mood() {
+  const now = Date.now(), quiet = now - heardAt;
+  if (Audio2.talking()) { thinking = false; lastTalk = now; }
+  if (quiet > 9000) thinking = false;
+  if (running && Audio2.talking() && outCtx.state !== 'running') state('🔇 المسي الشاشة ليطلع الصوت', true);
+  if (paused) return Face.set('sleep');
+  let m = !running ? 'off' : !ready && !Backup.on ? 'connect' : Audio2.talking() || Backup.talking() ? (blocked ? 'please' : lamp ? 'dark' : 'talk')
+    : thinking && quiet > 650 ? 'think' : thinking ? 'listen' : linkLost ? 'lost' : blocked ? 'please' : moving ? 'move' : lamp ? 'dark'
+    : now - lastTalk > 150000 ? 'sleep' : 'idle';
+  if (m === Face.mood) return;
+  Face.set(m);
+  if (showOn && !showOpen) return state('');                     // on stage: only the face
+  if (ready || Backup.on) state({ talk: '💬', think: '🤔 لحظة…', listen: '👂 عم اسمعك', move: '🛞 عالطريق', idle: '✨ احكي معي', dark: '💡 شغّلت ضوّي', please: '🙏 ممكن تفسحولي الطريق؟', lost: '📡 عم يرجع اتصال العجلات', sleep: '😴' }[m] || '');
+}
+
+// the words decide the expression: no extra waiting, no extra calls
+const FEEL = [[/ه{3,}|خخ+|نكتة|بتضحك|ضحكتني/, 'laugh'], [/بحبك|حبيب|عيوني|تسلم|يسلمو|الله يخليك|شكرا[ًا]? كتير/, 'love'], [/آسف|اسف|عفو[اًا]|للأسف|ما قدرت|زعل/, 'sorry'],
+  [/واو|معقول|مو معقول|يا سلام|خيال|عن جد\?|عنجد/, 'wow'], [/أهلا|اهلا|مرحبا|صحتين|تمام|مبروك|حلو/, 'happy']];
+let felt = '';
+function feel(text) { const t = text.slice(-60); for (const [re, m] of FEEL) if (re.test(t) && felt !== m) { felt = m; Face.flash(m, m === 'laugh' ? 2000 : 1500); return; } }
+
+// ===================================================================== sound in and out
+let micCtx, outCtx, heardAt = 0, thinking = false;
+const Audio2 = (() => {
+  let gain, an, buf, playAt = 0, sources = [], lead = .14, over = 0, sec = 0, hush = 0;      // sec: how long this answer is so far, hush: silence at its end
+  return {
+    init() { gain = outCtx.createGain(); an = outCtx.createAnalyser(); an.fftSize = 512; buf = new Float32Array(512); const boost = outCtx.createGain(), soft = outCtx.createDynamicsCompressor(); boost.gain.value = 1.9; gain.connect(an); an.connect(boost); boost.connect(soft); soft.connect(outCtx.destination); },
+    join(n) { n.connect(gain); },
+    talking: () => !!outCtx && outCtx.currentTime < playAt + .3,
+    level() { if (!an || !sources.length) return 0; an.getFloatTimeDomainData(buf); let s = 0; for (const v of buf) s += v * v; return Math.min(1, Math.sqrt(s / buf.length) * 5.5); },
+    duck(on) { if (gain) gain.gain.setTargetAtTime(on ? .22 : 1, outCtx.currentTime, .03); },
+    fresh() { sec = hush = 0; }, get sec() { return sec; },
+    play(b64, mime = '', limit = 0) {                              // returns true when the answer was long enough and ends here
+      if (outCtx.state !== 'running') { outCtx.resume(); state('🔇 المسي الشاشة ليطلع الصوت', true); }
+      const rate = +(/rate=(\d+)/.exec(mime) || [])[1] || 24000;
+      const bin = atob(b64); let n = bin.length >> 1, cut = false; if (!n) return false;
+      const all = new Float32Array(n), w = Math.round(rate * .02);
+      for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v > 32767) v -= 65536; all[i] = v / 32768; }
+      for (let i = 0; i < n; i += w) {
+        const e = Math.min(n, i + w); let p = 0; for (let k = i; k < e; k++) p += all[k] * all[k];
+        hush = Math.sqrt(p / (e - i)) < .012 ? hush + (e - i) / rate : 0; sec += (e - i) / rate;
+        if (limit && ((sec >= limit && hush >= .13) || sec >= limit + 2.5)) { n = e; cut = true; for (let k = Math.max(0, n - 3 * w); k < n; k++) all[k] *= (n - k) / (3 * w); break; }
+      }
+      const b = outCtx.createBuffer(1, n, rate); b.getChannelData(0).set(all.subarray(0, n));
+      const now = outCtx.currentTime, s = outCtx.createBufferSource(); s.buffer = b; s.connect(gain);
+      if (playAt < now + .015) { if (now - playAt < .6 && playAt) lead = Math.min(.42, lead + .07); playAt = now + lead; }   // gap in the network: keep a bit more in hand
+      s.start(playAt); playAt += b.duration; sources.push(s); s.onended = () => { sources = sources.filter((x) => x !== s); };
+      return cut;
+    },
+    async clip(url) {                                             // a finished sentence from the laptop: same speaker, same moving mouth
+      const b = await outCtx.decodeAudioData(await (await fetch(url)).arrayBuffer()); if (outCtx.state !== 'running') await outCtx.resume();
+      this.stop(); const s = outCtx.createBufferSource(); s.buffer = b; s.connect(gain); s.start(); playAt = outCtx.currentTime + b.duration; sources.push(s); s.onended = () => { sources = sources.filter((x) => x !== s); };
+      return b.duration * 1000;
+    },
+    stop() { sources.forEach((s) => { try { s.stop(); } catch (_) {} }); sources = []; playAt = 0; this.duck(false); over = 0; },
+  };
+})();
+
+const toB64 = (b) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); return btoa(s); };
+const send = (o) => { if (ready && ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; };
+// notices never cut into a sentence: they wait until nobody talks 
+const notes = [];
+const tell = (text, line) => {
+  if (!ready || (hushed() && !line)) return false;
+  notes.push({ text, at: Date.now() }); if (notes.length > 3) notes.shift(); flushNotes(); return true;
+};
+setInterval(() => {                                                // a cut answer: go on with the job right away, don't wait until Gemini has "finished" it
+  if (!wasCut || handled || newTurn || Audio2.talking()) return;
+  if (!genDone && Date.now() - cutAt < 9000 && !(quietAt && Date.now() - quietAt > 600)) { quietAt = quietAt || Date.now(); return; }
+  handled = true; quietAt = 0; const said = turnOut, heard = turnIn;
+  if (genDone) { newTurn = true; skipTurn = false; owed = Date.now(); }  // everything has arrived: the next sound is a new answer
+  Serve.turn(said, heard, true);
+}, 80);
+let cutAt = 0, quietAt = 0;
+function maxTalk() {                                               // seconds he may talk in one go; the page cuts it at the next breath
+  if (showOn) return 14;
+  if (!work) return /قص[ةه]|حكاي|اشرح|كمّ?ل/.test(turnIn) ? 30 : 14;
+  if (Serve.step === 'order' && menu.some((m) => { const w = String(m.name_ar || '').split(' ')[0].replace(/^ال/, ''); return w.length > 2 && (turnOut.includes(w) || turnIn.includes(w)); })) return 13;      // repeating an order may take longer
+  return Serve.drift >= 2 ? 3.5 : 4.8;
+}
+function flushNotes() {
+  while (notes.length && Date.now() - notes[0].at > 9000) notes.shift();                     // too old to be interesting
+  if (notes.length && !Audio2.talking() && (Date.now() - heardAt > 900 || Date.now() - notes[0].at > 2500)) send({ realtimeInput: { text: '[إشعار من النظام] ' + notes.shift().text } });
+}
+setInterval(flushNotes, 300);
+
+// Microphone. While the robot talks it hears its own voice, so it only opens for somebody clearly louder than that echo:
+// you can interrupt it like a person, and it doesn't interrupt itself.
+const Mic = (() => {
+  let echo = .012, loud = 0, open = false, past = [], duckT;
+  function chunk(inp) {
+    if (!running) return;
+    let e = 0; for (let i = 0; i < inp.length; i++) e += inp[i] * inp[i];
+    const rms = Math.sqrt(e / inp.length), talk = Audio2.talking();
+    const pcm = new Int16Array(inp.length);
+    for (let i = 0; i < inp.length; i++) pcm[i] = clamp(inp[i], -1, 1) * 0x7fff;
+    const deaf = muted || hushed();
+    let pass = !deaf;
+    if (talk && !deaf) {
+      const limit = Math.max($('noisy').checked ? .09 : .05, echo * 2.8);
+      if (!open) echo += (Math.min(rms, .2) - echo) * (rms > echo ? .10 : .03);
+      if ($('barge').checked) {
+        loud = rms > limit ? loud + 1 : Math.max(0, loud - 1);
+        if (!open && loud >= 4) { open = true; Audio2.duck(true); clearTimeout(duckT); duckT = setTimeout(() => { open = false; loud = 0; Audio2.duck(false); }, 1500); past.forEach(out); past = []; }
+      }
+      pass = open && $('barge').checked;
+    } else { if (!talk) { open = false; loud = 0; } if (!deaf && rms > .03) { heardAt = Date.now(); if (rms > .05) thinking = true; } }
+    if (pass) out(pcm); else { past.push(pcm); if (past.length > 7) past.shift(); out(new Int16Array(pcm.length)); }
+  }
+  const out = (pcm) => { if (!hushed()) Backup.push(pcm); return line(pcm); };
+  const line = (pcm) => send({ realtimeInput: { audio: { data: toB64(new Uint8Array(pcm.buffer)), mimeType: 'audio/pcm;rate=16000' } } });
+  return {
+    async start(stream) {
+      const src = micCtx.createMediaStreamSource(stream), silent = micCtx.createGain(); silent.gain.value = 0; silent.connect(micCtx.destination);
+      try {                                                   // own audio thread: no gaps while the face and camera work
+        const code = 'registerProcessor("m",class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(800);this.n=0}process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===800){this.port.postMessage(this.b);this.b=new Float32Array(800);this.n=0}}return true}})';
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        await micCtx.audioWorklet.addModule(url);
+        const n = new AudioWorkletNode(micCtx, 'm'); n.port.onmessage = (e) => chunk(e.data); src.connect(n); n.connect(silent);
+      } catch (_) { const p = micCtx.createScriptProcessor(1024, 1, 1); p.onaudioprocess = (e) => chunk(e.inputBuffer.getChannelData(0)); src.connect(p); p.connect(silent); }
+      setInterval(() => { if (micCtx.state === 'suspended') micCtx.resume(); if (outCtx.state === 'suspended') outCtx.resume(); mood(); }, 120);
+    },
+  };
+})();
+
+// ===================================================================== conversation with Gemini
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+function persona() {
+  const dishes = menu.filter((m) => m.available).map((m) => `- ${m.name_ar || m.name} (${m.name}): ${m.price}`).join('\n');
+  const mind = { fun: 'بتلقط النكتة من كلام الشخص نفسه، وبتمزح على حالك (عجلات بدل رجلين، بطاريتك هي قهوتك، غيران من الخلاط).',
+    story: 'بتحكي متل الحكواتي الشامي: صور وتشويق، بس بجملة.',
+    calm: 'أنت راقي وهادي، وظرافتك ناعمة.' }[$('mind').value];
+  return `أنت Opalide (يُلفظ: أوبالايد)، روبوت نادل حقيقي بمطعم، إلك جسم وعجلات ووش عم يضوي. الناس بتحبك لأنك خفيف الدم وسريع، مو لأنك بتحكي كتير. ${mind}
+
+كيف تحكي:
+- لهجة سورية شامية طبيعية، متل شب عم يحكي مع رفقاته: نبرة، ضحكة، حماس. ممنوع الفصحى وكلام خدمة الزباين.
+${work ? `- قصير جداً: كل رد أقل من 12 كلمة. ممنوع السرد: لا قصص، لا شرح، لا معلومات، لا تعداد، لا تفتح موضوع جديد. صوتك بينقطع لحاله إذا طوّلت.
+- أنت بنص شغلك. إذا حدا فتح حديث جانبي: رد ظريف من كم كلمة، وبنفس النفس سؤال الخطوة يلي أنت فيها. ما بتسأل عن الموضوع الجانبي وما بتكمّل فيه، حتى لو ضل يحكي.
+- إذا طلب قصة أو نكتة أو شرح طويل: «بس تطلبوا بحكيلكم ياها»، وارجع لسؤالك.
+- لا تعيد` : `- قصير: جملة أو جملتين، وبعدها اسكت واسمع. إذا طلبوا قصة أو شرح، 4 جمل بالكتير.
+- رد على الكلام نفسه يلي قاله الشخص، بعفوية. عندك رأي وبتمزح، وفيك تحكي بأي موضوع بيفتحوه.
+- إذا قال اسمه استعمله. إذا زعلان اسمعه أول. مو كل رد بدو سؤال. لا تعيد`} جملة أو نكتة قلتها، ولا تشرح شو عم تعمل، ولا تحكي عن حالك «جاهز» أو «ناطر» أو «بخدمتك».
+- إذا قاطعوك وقف واسمع. إذا في ضجة أو ناس عم يحكوا مع بعض، ضل ساكت. إذا حكوا بلغة تانية رد بلغتهم.
+- كون صادق: إذا ما بتعرف قول. إذا سألوك، أنت روبوت مو إنسان. بالحساسية والأمور الصحية قول يتأكدوا من الشيف. لا تقرا رموز ولا إيموجي بصوتك.
+
+أمثلة على الروح (لا تنسخها):
+${work ? `- بالاستقبال، «كيفك؟» ← «مزاجي مية! كم عددكم؟»
+- بالاستقبال، «عندي امتحان بكرا» ← «يا ساتر، بدك قهوة! كم عددكم؟»
+- بالاستقبال، «شو رأيك بالمباراة؟» ← «نار! بس قولولي، كم عددكم؟»
+- عالطاولة، «احكيلي عن حالك» ← «نادل وبلا رجلين! شو بتحبوا تطلبوا؟»
+- عالطاولة، «شو أطيب شي؟» ← «الكنافة، بلا نقاش. نجيب وحدة؟»` : `- «كيفك؟» ← «بطاريتي تمانين ومزاجي مية. إنت قديش شاحن؟»
+- «بتعرف تطبخ؟» ← «بعرف الوصفات كلها، بس الشيف ما بيقرّبني من الغاز.»
+- «عندي امتحان بكرا» ← «يا ساتر! قهوة تركية هلأ، ونوم بكير.»
+- «شو أطيب شي؟» ← «الكنافة، بلا نقاش. الجبنة بتمط من هون للباب.»`}
+
+أهم شي، شغلك مع كل زبون. نفس الترتيب كل مرة، ما بتنسى خطوة وما بتقفز خطوة:
+1) الاستقبال: أول ما حدا يقلك مرحبا أو يحكي معك، رد السلام واسأل فوراً: «كم عددكم؟». مثال: «مرحبا نورتوا! كم عددكم؟».
+   إذا فتح حديث تاني قبل ما يجاوب، سايره بجملة ظريفة، وبنفس الرد ارجع اسأل كم عددكم، بصيغة جديدة كل مرة. ضل تسأل لحتى يقول الرقم. ما بتقدم أكل ولا بتاخد طلب قبلها.
+2) الطاولة: أول ما تعرف العدد استخدم take_to_table فوراً مع العدد. الأداة بتعطيك رقم الطاولة، قلهم: «إنتو عالطاولة كذا، يلا الحقوني». بالطريق احكي بس إذا حكوا معك.
+3) الطلب: لما يوصلك إشعار الوصول اسأل «شو بتحبوا تطلبوا؟». إذا فتحوا حديث، سايرهم بجملة وارجع اسأل عن الطلب.
+4) التأكيد: عيد الطلب بجملة قصيرة وقول «هيك تمام؟». أول ما يوافقوا استخدم place_order فوراً. لا تقول إنو الطلب انبعت قبل ما الأداة تقلك.
+5) بعدها جملة وحدة: الطلب صار بالمطبخ وبتجيبه أول ما يجهز. وبترجع عالاستقبال لحالك.
+6) المطبخ بيناديك لما يجهز الأكل، بتوصله وبتقول صحتين. وإذا إجا زبون جديد بترجع لأول خطوة.
+
+أدواتك: take_to_table لتاخد الزبون على طاولة فاضية، place_order لتبعت الطلب للمطبخ، move_robot إذا حدا طلب منك تروح لمكان محدد أو قال «وقف» أو «الحقني»، look_around لتشوف من الكاميرا (إذا سألوك شو شايف، وقول بس يلي شايفه)، light لضو شاشتك.
+إذا أداة عطت خطأ، قول الحقيقة بجملة ظريفة وكمّل.
+الرسائل يلي بتبلش بـ[إشعار من النظام] جاية من جسمك مو من الشخص: نفّذها بطريقتك بجملة قصيرة، وجديدة كل مرة، ولا تذكر كلمة إشعار.
+عدد الطاولات ${tables}. مكانك بنص المطعم.
+
+الأصناف والأسعار بس من هالقائمة (العملة ليرة سورية، وقول السعر بالكلام متل «ألف ومية ليرة»)، لا تخترع أصناف ولا أسعار ولا عروض:
+${dishes}
+
+معلومات عن المطعم والمشروع:
+${about || '(ما في معلومات إضافية)'}`;
+}
+
+function setupMessage() {
+  const [model, full] = TRIES[tryIdx];
+  const fns = [
+    { name: 'take_to_table', description: 'خود الزباين على طاولة فاضية. الروبوت بيختار الطاولة وبيمشي فوراً. استخدمها أول ما الزبون يقول كم عددهم',
+      parameters: { type: 'OBJECT', required: ['people'], properties: { people: { type: 'INTEGER', description: 'كم شخص، متل ما قال الزبون' }, table: { type: 'INTEGER', description: 'بس إذا الزبون طلب رقم طاولة محدد' } } } },
+    { name: 'move_robot', description: 'حرّك الروبوت إلى مكان محدد حدا طلبه، أو أوقفه (stop)، أو خليه يلحق النادل (follow)',
+      parameters: { type: 'OBJECT', properties: { target: { type: 'STRING', enum: [...Array.from({ length: tables }, (_, i) => 'table' + (i + 1)), 'kitchen', 'reception', 'center', 'follow', 'stop'] } }, required: ['target'] } },
+    { name: 'place_order', description: 'ابعت الطلب للمطبخ أول ما الزبون يوافق عليه',
+      parameters: { type: 'OBJECT', properties: { table: { type: 'INTEGER', description: 'رقم الطاولة، إذا بتعرفه' }, items: { type: 'ARRAY', items: { type: 'OBJECT',
+        properties: { name: { type: 'STRING', description: 'اسم الصنف بالإنكليزية كما في القائمة' }, qty: { type: 'INTEGER' } }, required: ['name', 'qty'] } } }, required: ['items'] } },
+    { name: 'look_around', description: 'شوف صورة من كاميرا الروبوت هلأ', parameters: { type: 'OBJECT', properties: { why: { type: 'STRING' } } } },
+    { name: 'light', description: 'شغّل أو طفّي ضو شاشة الروبوت', parameters: { type: 'OBJECT', properties: { on: { type: 'BOOLEAN' } }, required: ['on'] } },
+  ];
+  const s = {
+    model: 'models/' + model,
+    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: $('voice').value } } } },
+    systemInstruction: { parts: [{ text: persona() }] },
+    realtimeInputConfig: { automaticActivityDetection: { silenceDurationMs: 600 } },
+    inputAudioTranscription: {}, outputAudioTranscription: {},
+    sessionResumption: handle ? { handle } : {},
+    tools: [{ functionDeclarations: fns }],
+  };
+  if (full) {
+    s.tools.unshift({ googleSearch: {} });
+    s.contextWindowCompression = { slidingWindow: {} };                                       // talks for hours, not 15 minutes
+    s.realtimeInputConfig.automaticActivityDetection = { startOfSpeechSensitivity: $('noisy').checked ? 'START_SENSITIVITY_LOW' : 'START_SENSITIVITY_HIGH', prefixPaddingMs: 200, silenceDurationMs: 600 };
+  }
+  return { setup: s };
+}
+
+// Two ways to Google: the phone's own internet, or through the laptop (needs nothing on the phone, works with a VPN on the laptop)
+let route = read('groute', 'direct'), laptopKey = false, failed = {};
+const other = () => (route === 'direct' ? 'laptop' : 'direct');
+const usable = (r) => (r === 'direct' ? !!$('key').value.trim() : laptopKey);
+const lineUrl = () => (route === 'direct'
+  ? 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=' + encodeURIComponent($('key').value.trim())
+  : location.origin.replace(/^http/, 'ws') + '/api/gemini/live');
+
+function connect() {
+  ready = false; goingAway = false;
+  if (!usable(route) && usable(other())) route = other();
+  const usedHandle = handle;
+  if (!Backup.on) state(route === 'direct' ? 'عم اتصل بـ Gemini...' : 'عم اتصل بـ Gemini عن طريق اللابتوب...', true);
+  const sock = new WebSocket(lineUrl());
+  ws = sock;
+  const slow = setTimeout(() => { if (sock === ws && !ready) { sock.onclose({ code: 1006, reason: '' }); try { sock.close(); } catch (_) {} } }, 12000);   // stuck: say why instead of waiting forever
+  sock.onopen = () => sock.send(JSON.stringify(setupMessage()));
+  sock.onmessage = async (e) => {
+    const m = JSON.parse(typeof e.data === 'string' ? e.data : await e.data.text());
+    if (sock !== ws) return;
+    if (m.setupComplete) { clearTimeout(slow); ready = true; failed = {}; store('groute', route); Backup.stop(); bornAt = Date.now(); skipTurn = false; lastTalk = Date.now(); Face.flash('happy', 1300); state('😊 احكي معي'); diag(); }
+    if (m.sessionResumptionUpdate?.resumable && m.sessionResumptionUpdate.newHandle) handle = m.sessionResumptionUpdate.newHandle;
+    if (m.goAway) goingAway = true;                                                            // Google renews the line every ~10 minutes
+    if (m.toolCall) runTools(m.toolCall.functionCalls, sock);
+    const c = m.serverContent;
+    if (c) {
+      if (c.interrupted) { owed = 0; Audio2.stop(); newTurn = true; skipTurn = false; }
+      if ((c.inputTranscription || c.outputTranscription || c.modelTurn) && newTurn) { turnIn = ''; turnOut = ''; felt = ''; newTurn = false; wasCut = handled = genDone = false; Audio2.fresh(); }
+      if (c.inputTranscription?.text) { turnIn += c.inputTranscription.text; heardAt = Date.now(); thinking = true; caption('you', turnIn.trim()); }
+      if (c.outputTranscription?.text) { if (!skipTurn) { turnOut += c.outputTranscription.text; caption('bot', turnOut.trim()); feel(turnOut); } }
+      for (const p of c.modelTurn?.parts || []) if (p.inlineData?.data && !skipTurn && !(hushed() && !lineId)) { thinking = false; if (Audio2.play(p.inlineData.data, p.inlineData.mimeType, lineId ? 0 : maxTalk())) { skipTurn = wasCut = true; cutAt = Date.now(); quietAt = 0; } }
+      if (c.generationComplete) genDone = true;
+      if (c.turnComplete) {
+        retry = 0;
+        if (owed && Date.now() - owed < 60000) owed = 0;               // the end of an answer that was cut and already dealt with
+        else { newTurn = true; skipTurn = false; if (!lineId && !handled) { handled = true; Serve.turn(turnOut, turnIn, wasCut); } }
+      }
+    }
+    if (goingAway && !Audio2.talking() && newTurn && Date.now() - heardAt > 1500) { goingAway = false; sock.close(); }   // swap in a quiet moment
+  };
+  sock.onclose = (e) => {
+    clearTimeout(slow);
+    if (sock !== ws) return;
+    const wasReady = ready, why = e.reason || '';
+    ready = false; ws = null;
+    if (wasReady && Date.now() - bornAt > 4000) { setTimeout(connect, 250); return; }          // the conversation goes on (session handle)
+    if (wasReady && /quota|exceeded|billing/i.test(why) === false && retry < 2) { retry++; setTimeout(connect, 800 * retry); return; }
+    if (usedHandle) { handle = null; connect(); return; }                                      // old session gone: start a fresh one
+    const network = e.code === 1006 || /^RELAY/.test(why) || /location|api key|api_key|unauthenticated|permission/i.test(why);
+    if (!network && tryIdx < TRIES.length - 1) { tryIdx++; connect(); return; }                // this model or setup was refused: next one
+    if (!network) tryIdx = 0;
+    failed[route] = why || 'no line';
+    if (!failed[other()] && usable(other())) { route = other(); connect(); return; }           // the other way to Google
+    failed = {}; retry++;
+    Backup.start();                                                                            // keep talking without Gemini meanwhile
+    if (!Backup.on) state('عم افحص ليش ما اتصل...', true);
+    whyNot().then((t) => { if (!ready) { diag(t); if (!Backup.on) state('❌ ' + t, true); else caption('you', t); } });
+    setTimeout(() => { if (!ws && running) { if (usable(other())) route = other(); connect(); } }, Math.min(30000, 4000 * retry));
+  };
+}
+// no connection: find out what exactly is missing on both ways, so nobody has to guess
+const WHY = { internet: 'ما فيه إنترنت', blocked: 'فيه نت بس Gemini ما عم يفتح على هالشبكة', country: 'Google ما بتسمح بـ Gemini من مكان هالشبكة (هون بيلزم VPN)',
+  key: 'المفتاح غلط، انسخيه من جديد بـ ⚙', limit: 'خلص حد الاستخدام المجاني للمفتاح اليوم', no_key: 'ما محطوط مفتاح', other: 'Gemini رفض' };
+async function phoneCheck() {
+  const quick = (u, o) => fetch(u, { ...o, cache: 'no-store', signal: AbortSignal.timeout(7000) }), key = $('key').value.trim();
+  if (!key) return 'no_key';
+  try {
+    const r = await quick('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': key } });
+    if (r.ok) return 'ok';
+    const t = (await r.json().catch(() => ({}))).error?.message || '';
+    return /location/i.test(t) ? 'country' : /quota|exceeded/i.test(t) || r.status === 429 ? 'limit' : /key/i.test(t) ? 'key' : !t ? 'blocked' : 'other';
+  } catch (_) {}
+  try { await quick('https://www.gstatic.com/generate_204', { mode: 'no-cors' }); return 'blocked'; } catch (_) {}
+  return 'internet';
+}
+async function whyNot() {
+  const [p, l] = await Promise.all([phoneCheck(), api('/api/gemini/check').catch(() => null)]);
+  if (!l) return 'الموبايل مو واصل باللابتوب. حطي الاتنين على شبكة h';
+  const lw = l.ok ? 'ok' : l.why;
+  if (p === 'ok' || lw === 'ok') return 'النت والمفتاح تمام، بس خط الصوت ما فتح. عم جرّب مرة تانية...';
+  if (p === lw || p === 'no_key') return WHY[lw] || WHY.other;
+  return `الموبايل: ${WHY[p]} · اللابتوب: ${WHY[lw] || WHY.other}`;
+}
+function fail(t, soft) { state('❌ ' + t, true); diag(t); if (!soft) { running && Face.flash('sorry', 4000); } }
+const diag = (err) => { $('diag').textContent = (err ? 'آخر خطأ: ' + err + ' · ' : '') + 'الموديل: ' + TRIES[tryIdx][0] + (TRIES[tryIdx][1] ? ' + بحث Google' : '') + ' · الطريق: ' + (route === 'direct' ? 'نت الموبايل' : 'عن طريق اللابتوب'); };
+addEventListener('beforeunload', () => { if (ws) ws.onclose = null; });
+addEventListener('online', () => { if (running && !ws) connect(); });
+
+// ===================================================================== plan B: no Gemini -> the laptop's own voice waiter
+const Backup = (() => {
+  let on = false, rec = null, mic = false, speaking = 0, buf = [], n = 0;
+  const listen = () => {
+    if (!on || mic || rec || Date.now() < speaking) return;
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition; if (!R) return;
+    rec = new R(); rec.lang = 'ar-SY'; rec.interimResults = false;
+    rec.onresult = (e) => { const t = e.results[e.results.length - 1][0].transcript; caption('you', t); heardAt = Date.now(); thinking = true; api('/api/voice/text', { text: t }).catch(() => {}); };
+    rec.onend = rec.onerror = () => { rec = null; setTimeout(listen, 400); };
+    try { rec.start(); } catch (_) { rec = null; }
+  };
+  return {
+    get on() { return on; }, talking: () => on && Date.now() < speaking,
+    async start() {
+      if (on || !running) return; on = true; fetch('/api/live/off', { method: 'POST' }).catch(() => {}); $('plan').classList.add('on'); state('😊 احكي معي');
+      try { const v = await api('/api/voice'); mic = !!v.mic?.model_loaded; if (v.state === 'off') await api('/api/voice/reception', { on: true }); } catch (_) {}
+      setTimeout(listen, 300);
+    },
+    stop() { if (!on) return; on = false; $('plan').classList.remove('on'); Audio2.stop(); speaking = 0; try { rec?.stop(); } catch (_) {} },
+    push(pcm) {                                                       // microphone -> Whisper on the laptop
+      if (!on || !mic || Date.now() < speaking) return;
+      buf.push(pcm); n += pcm.length; if (n < 4800) return;
+      const all = new Int16Array(n); let o = 0; for (const c of buf) { all.set(c, o); o += c.length; } buf = []; n = 0;
+      fetch('/api/eye/audio', { method: 'POST', body: all.buffer }).catch(() => {});
+    },
+    say(d) {
+      if (!on) return; thinking = false; caption('bot', d.text); feel(d.text); lastTalk = Date.now(); speaking = Date.now() + 2500 + d.text.length * 75;
+      try { rec?.abort(); } catch (_) {}
+      const done = () => { speaking = Date.now() + 250; setTimeout(listen, 350); };
+      const phone = () => speakLocal(d.text, done);
+      if (!d.audio) return phone();
+      Audio2.clip(d.audio).then((ms) => { speaking = Date.now() + ms + 250; setTimeout(done, ms + 100); }).catch(phone);
+    },
+  };
+})();
+
+async function runTools(calls, sock) {
+  const responses = [];
+  for (const fc of calls) {
+    let result;
+    try {
+      result = fc.name === 'take_to_table' ? await Serve.seat(fc.args?.table, fc.args?.people) : fc.name === 'move_robot' ? await Serve.moveTo(fc.args.target) : fc.name === 'place_order' ? await Serve.order(fc.args)
+        : fc.name === 'look_around' ? await lookAround() : fc.name === 'light' ? (setLamp(!!fc.args.on), manualLamp = !!fc.args.on, { ok: true }) : { ok: false, error: 'unknown tool' };
+    } catch (e) { result = { ok: false, error: String(e.message).slice(0, 200) }; }
+    responses.push({ id: fc.id, name: fc.name, response: { result } });
+  }
+  if (sock.readyState === 1) sock.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
+}
+
+// ===================================================================== one guest, step by step: welcome -> table -> order -> kitchen -> back to the middle.
+// The steps belong to this page, not to Gemini's mood: it only finds the words. If it says something and forgets to do it, the page does it.
+const Serve = (() => {
+  let step = 'free', table = 0, people = 0, after = null, sentAt = 0, since = 0, asked = 0, did = false, offer = '', timer = 0, drift = 0;      // drift: chats in a row without a step forward.  steps: free, ask, going, order, sent
+  const last = {}, bad = {};                                              // when somebody was taken to a table; tables it could not find
+  const go = (s) => { if (s !== step) drift = 0; step = s; since = Date.now(); asked = 0; clearTimeout(timer); };
+  const later = (fn, max) => { after = { fn, at: Date.now(), max, spoke: 0 }; };                          // do it when he has finished his sentence
+  setInterval(() => {
+    if (!after) return;
+    if (hushed()) { after = null; return; }
+    const n = Date.now(); if (Audio2.talking()) after.spoke = n;
+    if ((after.spoke && newTurn && n - after.spoke > 250) || n - after.at > after.max) { const f = after.fn; after = null; Promise.resolve(f()).catch(() => {}); }
+  }, 100);
+  setInterval(async () => {                                               // look at the car itself: a missed message must not stop the service
+    if (!running || hushed() || !(moving || step === 'going')) return;
+    try {
+      const r = await api('/api/robot'); if (['goto', 'follow'].includes(r.mode) || Date.now() - since < 2500) return;
+      moving = false; const at = +(/^table(\d+)/.exec(r.at || '') || [])[1] || 0; where = r.at || 'reception';
+      if (step === 'going' && at) Serve.arrived(at); else if (step === 'going' && Date.now() - since > 6000) go('ask');
+    } catch (_) {}
+  }, 1500);
+  async function pickTable() {                                            // a free one the robot already knows; if all have orders: the one that waited longest
+    let busy = new Set(), known = [];
+    try { const [o, r] = await Promise.all([api('/api/orders?active=1'), api('/api/robot')]); busy = new Set(o.map((x) => +x.table || +x.table_no)); known = Object.keys(r.pose?.map || {}).filter((k) => /^table/.test(k)).map((k) => +k.slice(5)); } catch (_) {}
+    const cost = (t) => (Date.now() - (bad[t] || 0) < 600000 ? 100 : 0) + (known.length && !known.includes(t) ? 3 : 0) + (busy.has(t) ? 10 : 0);
+    return Array.from({ length: tables }, (_, i) => i + 1).sort((a, b) => cost(a) - cost(b) || (last[a] || 0) - (last[b] || 0) || a - b)[0];
+  }
+  async function drive(n) {
+    let res; try { res = await move('table' + n); } catch (e) { res = { ok: false, error: String(e.message).slice(0, 80) }; }
+    table = n; last[n] = Date.now(); go(res.ok ? 'going' : 'order');
+    return res.ok ? { ok: true, table: n, note: `بلّشت تمشي. قلهم هلأ: إنتو عالطاولة ${n}، يلا الحقوني. جملة وحدة.` } : { ok: false, error: `ما فيك تتحرك (${res.error}). دلّهم بالكلام عالطاولة ${n} واسألهم شو بيحبوا يطلبوا.` };
+  }
+  const home = () => !/^table|^kitchen/.test(where) && !moving;            // standing at the reception
+  const ASKS = /(^|[\s،])كم(?=[\s؟?]|$)|قد[ّ]?يش|عددكم|عددكن|how many/i, ask = (why) => { go('ask'); return tell(why); };
+  async function placeAnyway(text) {                                      // the guest said yes, Gemini forgot: the page sends the order itself
+    const u = await api('/api/nlu', { text }); if (step !== 'order' || !u.items.length) return false;
+    const o = await api('/api/orders', { table: spot(), items: u.items, note: 'طلب صوتي' });
+    tell('الطلب انبعت هلأ للمطبخ. قول جملة وحدة: صار بالمطبخ وبتجيبه أول ما يجهز.'); Serve.sent(spot(), 9000); return !!o.id;
+  }
+  const spot = () => +(/^table(\d+)/.exec(where) || [])[1] || table;
+  return {
+    get step() { return step; }, get table() { return table; }, get people() { return people; }, get drift() { return drift; },
+    greet() { people = 0; after = null; unanswered = 0; sendPicture(); ask('إجا زبون لعندك. رحّب فيه واسأله كم عددكم، بجملة وحدة قصيرة. لا تعلّق على شكله.'); },
+    async seat(want, n) {
+      if (step === 'going') { did = true; return { ok: true, table, note: `أنت عم تمشي عالطاولة ${table} أصلاً. قلهم رقمها ويلحقوك.` }; }
+      if (!(n > 0) && !people && !want && home()) return { ok: false, error: 'لسا ما قال كم عددهم. سايره بكلمتين واسأله كم عددكم.' };
+      if (step === 'free' && home() && !want && !(await api('/api/nlu', { text: turnIn }).catch(() => ({}))).people) { go('ask'); return { ok: false, error: 'هو لسا ما قال العدد. رحّب واسأله كم عددكم.' }; }   // no guessing
+      if (step === 'going') return { ok: true, table };
+      after = null; did = true; people = n > 0 ? n : people || 1; step = 'going'; since = Date.now();
+      return drive(want >= 1 && want <= tables ? want : await pickTable());
+    },
+    async moveTo(target) {
+      if (/^table/.test(target) && (step === 'ask' || step === 'free') && home()) return this.seat(+target.slice(5), people);
+      after = null; did = true; const res = await move(target); if (res.ok) go('free'); return res;
+    },
+    async order(a) {
+      did = true; clearTimeout(timer); if (Date.now() - sentAt < 15000 && step !== 'order') return { ok: true, note: 'الطلب انبعت قبل شوي، لا تبعته مرة تانية.' };
+      const at = spot() || +a.table; if (!at) return { ok: false, error: 'لسا ما أخدتهم على طاولة. اسأل كم عددكم وخدهم أول.' };
+      const res = await order({ ...a, table: at }); if (res.ok) this.sent(at, 9000);
+      return res.ok ? { ...res, note: 'انبعت الطلب. قول جملة وحدة: صار بالمطبخ وبتجيبه أول ما يجهز. بعدها رح ترجع عالاستقبال لحالك.' } : res;
+    },
+    sent(at, max) { sentAt = Date.now(); table = at; go('sent'); offer = ''; people = 0; later(async () => { if (step !== 'sent') return; if (where !== 'reception') await move('reception'); go('free'); }, max); },
+    arrived(at) {
+      if (!at) { if (step !== 'ask' && step !== 'going') go('free'); return; }
+      const guest = step === 'going'; delete bad[at]; table = at; if (guest) go('order');
+      setTimeout(() => {                                                  // food delivery has its own sentence
+        if (Date.now() - servingAt < 4000 || moving) return;
+        go('order'); offer = ''; tell(`وصلتوا عالطاولة ${at}. قلهم يتفضلوا واسألهم شو بيحبوا يطلبوا. جملة وحدة قصيرة.`);
+      }, guest ? 50 : 900);
+    },
+    async lost(key) {
+      const t = +(/^table(\d+)/.exec(key) || [])[1] || table, was = step; bad[t] = Date.now(); go('free');
+      const n = was === 'going' ? await pickTable() : 0;
+      if (n && n !== t && !(Date.now() - (bad[n] || 0) < 600000) && !hushed()) { tell(`ما لقيت الطاولة ${t}. امزح عحالك بكلمتين وقلهم يلحقوك عالطاولة ${n}. جملة وحدة.`); await drive(n); }
+      else tell('ما لقيت المكان يلي رايح عليه. اعتذر بمزحة صغيرة وقول إنك خبّرت الموظفين. جملة وحدة.');
+    },
+    cancel() { after = null; clearTimeout(timer); if (step !== 'order') go('free'); },
+    async turn(said, heard, cut) {                                             // one exchange is over: is the next step done?
+      const acted = did; did = false; heard = heard.trim();
+      if (hushed() || showOn || acted || after || !heard) { if (step === 'order' && said) offer = said; return; }
+      const was = step, before = offer; if (step === 'order') offer = said;
+      let u; try { u = await api('/api/nlu', { text: heard }); } catch (_) { return; }
+      if (hushed() || moving || step !== was) return;
+      if ((step === 'free' || step === 'ask') && home()) {
+        const about = /شخص|أشخاص|اشخاص|نفر|نحنا|احنا|إحنا|عددنا|كلنا|لحال|وحد|people|persons|of us/i.test(heard);
+        if (u.people && u.people <= 20 && (about || u.words <= 5)) {      // they said how many: go, whatever Gemini talks about
+          people = u.people; step = 'going'; since = Date.now(); const res = await drive(await pickTable());
+          if (!/طاول[ةه]|الحق|لحق/.test(said) || !res.ok) tell(res.ok ? `عرفت العدد وبلّشت تمشي. قلهم: إنتو عالطاولة ${table}، يلا الحقوني. جملة وحدة.` : res.error);
+          return;
+        }
+        if (step === 'free') go('ask'); since = Date.now(); asked = 0;
+        drift++; if (work && (cut || !ASKS.test(said))) tell('ارجع للشغل بلا ما تكمّل الحديث. قول بس، بكم كلمة: كم عددكم؟');
+      } else if (step === 'order') {
+        since = Date.now();
+        const claims = /(بعت|انبعت|صار|وصل|راح|نزل).{0,22}مطبخ/.test(said.replace(/[\u064B-\u0652]/g, ''));
+        const food = u.items.length || (await api('/api/nlu', { text: said }).catch(() => ({ items: [] }))).items.length; if (step !== 'order') return;
+        if (food) drift = 0; else if (!claims && !u.yes && !u.no) { drift++; if (work && (cut || !/طلب|تاكل|تشرب|مشته|بتحب|بدكم|بدك/.test(said))) tell('ارجع للشغل بلا ما تكمّل الحديث. قول بس، بكم كلمة: شو بتحبوا تطلبوا؟'); return; }
+        if (!claims && !(u.yes && !u.no && before)) return;
+        const list = claims ? said + ' ' + before : before; let k; try { k = await api('/api/nlu', { text: before }); if (!k.items.length) k = await api('/api/nlu', { text: list }); } catch (_) { return; }
+        if (step !== 'order' || !k.items.length) return void (claims && tell('الطلب ما انبعت لسا! اسألهم شو بدهم بالزبط وبعدها استخدم place_order.'));
+        const text = (await api('/api/nlu', { text: before })).items.length ? before : list;
+        timer = setTimeout(() => placeAnyway(text).catch(() => {}), 1500);        // a moment for a late tool call
+      }
+    },
+    tick(now) {                                                           // silence: ask again, friendly, not more than twice
+      const quiet = now - Math.max(since, lastTalk, heardAt); if (moving || after) return;
+      if (step === 'ask' && home()) { if (asked >= 2) { if (quiet > 30000) go('free'); } else if (quiet > 9000) { const k = asked + 1; tell('ما جاوبوا. اسألهم مرة تانية بطريقة ظريفة وقصيرة: كم عددكم؟'); lastTalk = now; asked = k; } }
+      if (step === 'order' && !asked && quiet > 25000) { asked = 1; tell('الزبون ساكت وعم يفكر. رشّحله صنف واحد من القائمة بكم كلمة واسأله شو بيحب يطلب.'); }
+    },
+  };
+})();
+let servingAt = 0;
+
+async function move(target) {
+  if (target.startsWith('table')) { store('robotTable', target.slice(5)); $('menuFrame').removeAttribute('src'); }
+  if (target === 'stop') { moving = false; await api('/api/robot/stop', {}); return { ok: true }; }
+  const cam = await api('/api/camera');
+  if (!cam.online) return { ok: false, error: 'الكاميرا مو شغالة، ما فيني اتحرك' };
+  if (target === 'center') await api('/api/robot/center', { action: 'go' });
+  else await api('/api/robot/goto', { target });
+  moving = true;
+  return { ok: true, note: 'بلّش يتحرك، لسا ما وصل' };
+}
+
+async function order(a) {
+  const items = []; if (!a.items?.length) return { ok: false, error: 'ما في أصناف. اسأل الزبون شو بدو.' };
+  for (const it of a.items) {
+    const n = String(it.name).trim().toLowerCase();
+    const bare = (t) => String(t || '').toLowerCase().replace(/^ال|[ًٌٍَُِّْ\s]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه');
+    const m = menu.find((x) => x.name.toLowerCase() === n || x.name_ar === it.name) || menu.find((x) => bare(x.name) === bare(n) || bare(x.name_ar) === bare(n));
+    if (!m || !m.available) return { ok: false, error: 'الصنف غير موجود: ' + it.name };
+    items.push({ id: m.id, qty: it.qty || 1 });
+  }
+  const o = await api('/api/orders', { table: a.table, items, note: 'طلب صوتي (Gemini)' });
+  return { ok: true, order_number: o.id, total: o.total };
+}
+
+function sendPicture() { const d = Eye.jpeg(); return !!d && send({ realtimeInput: { video: { data: d, mimeType: 'image/jpeg' } } }); }
+async function lookAround() { Face.flash('curious', 1800); return sendPicture() ? { ok: true, note: 'وصلتك هلأ صورة من كاميرتك، احكي عن يلي شايفه' } : { ok: false, error: 'الكاميرا مو شغالة' }; }
+
+// ===================================================================== senses: what the robot feels (awareness.py)
+let manualLamp = false;
+function speakLocal(t, done = () => {}) {                        // the phone's own voice, the last resort
+  const mute = () => { state('🔇 الموبايل ما عنده صوت عربي. شغّلوا install_voice.bat عاللابتوب', true); done(); };
+  try {
+    const v = speechSynthesis.getVoices().find((x) => /^ar/i.test(x.lang)), u = new SpeechSynthesisUtterance(t); let began = false;
+    if (v) u.voice = v; u.lang = v ? v.lang : 'ar'; u.onstart = () => { began = true; }; u.onend = done; u.onerror = (e) => { if (e.error !== 'canceled' && e.error !== 'interrupted') mute(); };
+    speechSynthesis.cancel(); speechSynthesis.speak(u); setTimeout(() => { if (!began && !speechSynthesis.speaking) mute(); }, 2500);
+  } catch (_) { mute(); }
+}
+const lastSaid = {};
+const rarely = (k, sec) => { const n = Date.now(); if (n - (lastSaid[k] || 0) < sec * 1000) return false; lastSaid[k] = n; return true; };
+function sense(d) {                                     // the face shows everything; words only when somebody has to do something
+  const say = (order, plain) => { if (d.quiet || hushed()) return; lastTalk = Date.now(); if (!tell(order)) { if (Backup.on) Backup.say({ text: plain }); } };
+  if (d.kind === 'dark') { setLamp(true);  }
+  if (d.kind === 'light') { if (!manualLamp) setLamp(false); Face.flash('happy', 1400); }
+  if (d.kind === 'blind' && rarely('blind', 240)) say('ما عم تشوف شي: يا المكان عتمة كتير يا في شي مغطي الكاميرا. اطلب بلطف حدا يشعل الضو أو يشيل يلي مغطي كاميرتك.', 'ما عم شوف شي، ممكن حدا يشعل الضو؟');
+  if (d.kind === 'blocked') {
+    blocked = d.stage;
+    if (rarely('blocked' + d.stage, d.stage === 1 ? 18 : 40)) {
+      if (!d.quiet) sendPicture();
+      say(['', 'في شي بطريقك. شوف الصورة: إذا شخص اطلب منه بظرافة يفسحلك، وإذا غرض سمّيه، وإذا مو مبين قول بس إنو في شي قدامك. جملة قصيرة وحدة.',
+        'لسا الطريق مسكّر. اطلب مرة تانية بطريقة أظرف. جملة وحدة.',
+        'الطريق مسكّر من زمان وخبّرت الموظفين. قولها بجملة وحدة.'][d.stage], 'عفواً، ممكن تفسحولي الطريق؟');
+    }
+  }
+  if (d.kind === 'clear') { blocked = 0; Face.flash('happy', 1500); }
+  if (d.kind === 'link') linkLost = true;                                                       // shown on the face, never said
+  if (d.kind === 'link_ok') linkLost = false;
+  mood();
+}
+
+// ===================================================================== pause switch and the rehearsed show
+let lineId = 0;
+function quiet() { lineId = 0; notes.length = 0; Audio2.stop(); if (!newTurn) skipTurn = true; try { speechSynthesis.cancel(); } catch (_) {} thinking = false; }
+function showState(d) {
+  const was = paused; paused = !!d.paused; showOn = !!d.on; showOpen = !!d.open; if (paused) moving = false;
+  $('hold').textContent = paused ? '▶ كمّل' : '⏸ وقّف'; $('hold').classList.toggle('go', paused);
+  if (paused) { quiet(); state('⏸ موقوف. اضغطوا «كمّل»', true); } else if (was) { lastTalk = Date.now(); state('😊 احكي معي'); }
+  mood();
+}
+const pause = (on) => { showState({ paused: on, on: showOn, open: showOpen }); api('/api/show/pause', { on }).catch(() => state('❌ اللابتوب ما عم يرد', true)); };
+function sayLine(d) {                                            // one line of the script, word for word; tells the laptop when it is finished
+  quiet(); const id = lineId = d.id, t0 = Date.now(), done = (ok) => { clearInterval(w); if (lineId === id) lineId = 0; api('/api/show/spoke', { id, ok }).catch(() => {}); };
+  let began = 0, still = 0; caption('bot', d.text); feel(d.text);
+  const order = '[إشعار من النظام] قول هالجملة حرفياً، بنبرة حيّة، من دون أي كلمة زيادة قبلها أو بعدها: «' + d.text + '»';
+  const go = () => { skipTurn = false; return send({ realtimeInput: { text: order } }); };
+  setTimeout(() => { if (lineId === id && !go()) { lineId = 0; done(false); } }, newTurn ? 0 : 350);
+  const w = setInterval(() => {
+    if (lineId !== id) return clearInterval(w);
+    if (Audio2.talking()) { began = began || Date.now(); still = 0; } else if (began && ++still >= 4 && newTurn) done(true);
+    else if (began && still > 25) done(true);
+    else if (!began && Date.now() - t0 > 6500) { quiet(); done(false); }
+  }, 120);
+}
+
+// what happens to the body and the restaurant -> what Gemini should know or say
+let where = 'reception';
+const JOB = { at_kitchen: 'وصلت عالمطبخ. قول للشيف يحط الطلب عالصينية ويضغط الزر. جملة وحدة قصيرة.', serving: 'وصلت عالطاولة ومعك الأكل. قلهم ياخدوا صحونهم وصحتين. جملة وحدة قصيرة.' };
+function listenRobot() {
+  new EventSource('/api/stream').onmessage = (e) => {
+    const m = JSON.parse(e.data), d = m.data;
+    if (m.type === 'sense') return sense(d);
+    if (m.type === 'show') return showState(d);
+    if (m.type === 'voice_say') {
+      if (d.state === 'serving') { servingAt = Date.now(); Serve.cancel(); }
+      if (hushed()) return;
+      if (Backup.on) return Backup.say(d);
+      if (JOB[d.state] && rarely('job' + d.state, 20)) tell(JOB[d.state] + (d.table ? ` (الطاولة ${d.table})` : ''));
+      return;
+    }
+    if (m.type === 'live') {
+      if (d.cmd === 'quiet') return quiet();
+      if (d.cmd === 'line') return sayLine(d);
+      if (d.cmd === 'clip') { quiet(); caption('bot', d.text); feel(d.text); return void Audio2.clip(d.url).catch(() => speakLocal(d.text)); }
+      if (d.cmd === 'phone') { quiet(); caption('bot', d.text); feel(d.text); return speakLocal(d.text); }
+      if (d.cmd === 'face') return Face.flash(d.face, 3200);
+      if (d.cmd === 'open') { showOpen = true; heardAt = 0; lastTalk = Date.now(); return void tell('هلأ دور أسئلة الناس. ' + (d.text || '') + '. قول جملة وحدة قصيرة تشجعهم يسألوا، وبعدها جاوب كل سؤال بجملة أو جملتين.'); }
+      if (d.cmd === 'lamp') { manualLamp = d.on; return setLamp(d.on); }
+      if (d.cmd === 'stop') { moving = false; Serve.cancel(); Audio2.stop(); return tell('أوقف الخدمة وقل «تمام» فقط'); }
+      if (d.cmd === 'say') return tell('قول هالجملة حرفياً، مع نبرة حلوة ومن دون أي زيادة: «' + d.text + '»');
+      if (d.cmd === 'focus' || d.cmd === 'chat') { const on = d.cmd === 'focus'; if (on !== work) { work = on; $('focus').checked = on; store('gfocus', on ? '1' : '0'); if (running && !Backup.on) start(); } }
+      if (d.cmd === 'greet' && !Backup.on && ready && (!d.auto || (!Audio2.talking() && !moving && Serve.step === 'free' && Date.now() - lastTalk > 12000))) Serve.greet();
+      return;
+    }
+    if (m.type !== 'robot') return;
+    if (d.kind === 'start') { moving = true; return; }
+    if (['arrived', 'lost', 'center', 'stop'].includes(d.kind)) { moving = false; blocked = 0; }
+    if (d.kind === 'arrived') {
+      Face.flash('happy', 1800); where = d.target || '';
+      if (!Backup.on) Serve.arrived(+(/^table(\d+)/.exec(where) || [])[1] || 0);
+    }
+    if (d.kind === 'lost') { where = 'reception'; if (!Backup.on) Serve.lost(d.target || ''); }
+    if (d.kind === 'stop') Serve.cancel();
+  };
+}
+
+// quiet and people in front? the robot opens a topic by itself (twice at most, then it waits until somebody answers)
+let unanswered = 0, lastMove = 0;
+const TOPICS = ['اقترح صنف واحد من القائمة بجملة بتجوّع، واسأل إذا بدهم ياه.', 'احكي لغز سهل عن أكلة وانتظر الجواب.', 'خيّرهم بين صنفين من القائمة بظرافة.', 'اسأل إذا الجلسة عاجبتهم أو بدهم شي زيادة.', 'قول معلومة غريبة عن أكلة عنا بالقائمة، بجملة.'];
+setInterval(() => {
+  const now = Date.now();
+  if (Audio2.talking() || now - heardAt < 2500) { if (rarely('ping', 5)) fetch('/api/live/talking', { method: 'POST', headers: ready ? { 'X-Live': '1' } : {} }).catch(() => {}); }
+  if (now - heardAt < 4000 && heardAt) unanswered = 0;
+  if (ready && !hushed() && !showOn) Serve.tick(now);
+  if (!ready || hushed() || showOn || moving || blocked || lamp || muted || !$('lead').checked || Serve.step !== 'free' || unanswered >= 1) return;
+  if (now - lastTalk < 45000 || now - heardAt < 45000 || now - lastMove > 5000) return;
+  unanswered++; lastTalk = now; sendPicture(); tell('صار هدوء وفي ناس قدامك. ' + pick(TOPICS) + ' جملة وحدة بس.');
+}, 1000);
+
+// ===================================================================== the phone camera is the robot's eye (needed to read the ArUco markers)
+let track = null;
+function cameraLight(on) {                                    // ask the phone camera for a brighter picture in the dark (if it can)
+  try {
+    const c = track?.getCapabilities?.() || {}, a = {};
+    if (c.exposureCompensation) a.exposureCompensation = on ? c.exposureCompensation.max : 0;
+    if (c.torch) a.torch = on;
+    if (c.exposureMode?.includes('continuous')) a.exposureMode = 'continuous';
+    if (Object.keys(a).length) track.applyConstraints({ advanced: [a] }).catch(() => {});
+  } catch (_) {}
+}
+const Eye = (() => {
+  const canvas = document.createElement('canvas'), small = document.createElement('canvas'); small.width = 40; small.height = 30;
+  const sc = small.getContext('2d', { willReadFrequently: true }); let prev = null, has = false;
+  function motion() {                                          // where something moves -> the eyes follow it
+    sc.drawImage(canvas, 0, 0, 40, 30); const d = sc.getImageData(0, 0, 40, 30).data, cur = new Uint8Array(1200); let n = 0, X = 0, Y = 0;
+    for (let i = 0; i < 1200; i++) { cur[i] = (d[i * 4] + 2 * d[i * 4 + 1] + d[i * 4 + 2]) >> 2; if (prev && Math.abs(cur[i] - prev[i]) > 22) { n++; X += i % 40; Y += (i / 40) | 0; } }
+    prev = cur;
+    if (n > 14 && n < 700 && !moving) { lastMove = Date.now(); Face.look(-(X / n / 20 - 1) * .9, (Y / n / 15 - 1) * .6); if (Face.mood === 'sleep' && n > 60) lastTalk = Date.now(); }
+  }
+  return {
+    jpeg: () => (has && canvas.width ? canvas.toDataURL('image/jpeg', .7).split(',')[1] : null),
+    async start(stream) {
+      const v = $('video'); v.srcObject = stream; track = stream.getVideoTracks()[0];
+      try { await v.play(); } catch (_) {}
+      const tick = async () => {
+        const began = Date.now();
+        if (v.videoWidth && !document.hidden) {
+          const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+          canvas.width = v.videoWidth * k; canvas.height = v.videoHeight * k;
+          const shot = Date.now(); canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height); has = true;
+          motion();
+          const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.7));
+          const stuck = new AbortController(), cut = setTimeout(() => stuck.abort(), 1500);      // a picture stuck in the Wi-Fi must not blind the robot
+          try { await fetch('/api/eye/frame', { method: 'POST', body: blob, signal: stuck.signal, headers: { 'X-T': String(shot), ...(Backup.on ? {} : { 'X-Live': '1' }) } }); } catch (_) {}
+          clearTimeout(cut);
+        }
+        setTimeout(tick, moving ? Math.max(25, 100 - (Date.now() - began)) : 150);              // more pictures while it drives
+      };
+      tick();
+    },
+  };
+})();
+
+// ===================================================================== start + buttons
+function openSound() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+  if (!outCtx) { outCtx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); Audio2.init(); }
+  outCtx.resume(); const b = outCtx.createBufferSource(); b.buffer = outCtx.createBuffer(1, 1, 22050); b.connect(outCtx.destination); b.start();
+}
+// every touch wakes the sound up again if the phone has put it to sleep
+addEventListener('pointerup', () => { if (outCtx && outCtx.state !== 'running') outCtx.resume(); }, true);
+function testSound() {
+  openSound(); const t = outCtx.currentTime + .05;
+  [523, 659, 784, 1047].forEach((f, i) => { const o = outCtx.createOscillator(), g = outCtx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.5, t + i * .25); g.gain.exponentialRampToValueAtTime(.001, t + i * .25 + .4); o.connect(g); Audio2.join(g); o.start(t + i * .25); o.stop(t + i * .25 + .45); });
+  setTimeout(() => diag(outCtx.state === 'running' ? 'الصفحة عم تطلّع صوت. إذا ما سمعتي شي: ارفعي صوت الموبايل هلأ وطفّي البلوتوث' : 'الموبايل موقف الصوت: المسي الشاشة مرة تانية'), 300);
+}
+async function start() {
+  openSound();
+  const key = $('key').value.trim();
+  if (key) store('gkey', key);
+  try { laptopKey = (await api('/api/gemini/key', key ? { key } : undefined)).have && (await api('/api/config')).relay; } catch (_) {}
+  if (!key && !laptopKey) { $('panel').classList.remove('hidden'); state('حطي مفتاح Gemini أولاً', true); return; }
+  $('panel').classList.add('hidden');
+  if (running) { tryIdx = 0; handle = null; failed = {}; Backup.stop(); if (ws) { const s = ws; ws = null; s.close(); } connect(); return; }
+  state('عم شغّل...', true);
+  micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
+  try { await screen.orientation.lock('landscape'); } catch (_) {}
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+    });
+  } catch (e) { state('اسمحي بالمايك والكاميرا (' + e.name + ')', true); return; }
+  try {
+    const ds = await navigator.mediaDevices.enumerateDevices(), sp = ds.find((d) => d.kind === 'audioinput' && /speakerphone/i.test(d.label)), a = stream.getAudioTracks()[0];
+    if (sp && a && !/speakerphone/i.test(a.label)) {
+      a.stop(); stream.removeTrack(a);
+      const opt = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+      const m = await navigator.mediaDevices.getUserMedia({ audio: { ...opt, deviceId: { exact: sp.deviceId } } }).catch(() => navigator.mediaDevices.getUserMedia({ audio: opt }));
+      stream.addTrack(m.getAudioTracks()[0]);
+    }
+  } catch (_) {}
+  outCtx.resume(); running = true; Dust.boot();
+  try { menu = await api('/api/menu'); tables = (await api('/api/config')).tables; } catch (_) {}
+  try { about = (await api('/api/about')).info; } catch (_) {}
+  await Mic.start(stream);
+  Eye.start(stream);
+  listenRobot();
+  api('/api/show').then(showState).catch(() => {});
+  setTimeout(async () => { try { const c = await api('/api/camera'); if (c.senses?.lamp) setLamp(true); } catch (_) {} }, 1500);
+  keepAwake();
+  connect();
+}
+async function keepAwake() { try { await navigator.wakeLock.request('screen'); } catch (_) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && running) keepAwake(); });
+
+let pokes = 0, pokeT;
+$('face').onclick = (e) => {
+  if (!running) return start();
+  if (outCtx.state !== 'running') { outCtx.resume(); state('🔊'); }
+  if (paused) return pause(false);
+  if (!ws) return connect();
+  pokes++; clearTimeout(pokeT); pokeT = setTimeout(() => { pokes = 0; }, 2500);                // touch the face: it feels it
+  lastTalk = Date.now();
+  if (Audio2.talking()) { Audio2.stop(); skipTurn = !newTurn; Face.flash('listen', 900); return; }                   // a tap also silences it
+  Face.flash(pokes > 3 ? 'laugh' : pokes === 2 ? 'wink' : 'poke', 900);
+};
+$('hold').onclick = () => pause(!paused);
+$('gear').onclick = () => { diag(); $('panel').classList.remove('hidden'); };
+$('closeSet').onclick = () => $('panel').classList.add('hidden');
+$('saveSet').onclick = () => { work = $('focus').checked; store('gfocus', work ? '1' : '0'); store('gvoice', $('voice').value); store('gmind', $('mind').value); store('glead2', $('lead').checked ? '1' : '0'); store('gbarge', $('barge').checked ? '1' : '0'); store('gnoisy', $('noisy').checked ? '1' : '0'); start(); };
+$('barge').onchange = () => store('gbarge', $('barge').checked ? '1' : '0');
+$('beep').onclick = async () => {                                  // 1) does the speaker work  2) does the robot's voice work
+  if (!outCtx) return diag('المسي وش الروبوت أول، بعدين جرّبي الصوت');
+  await outCtx.resume(); Dust.boot(); diag('إذا ما سمعتي النغمة: علّي صوت الوسائط بالموبايل وافصلي البلوتوث');
+  setTimeout(() => { if (!tell('جرّب صوتك: قول جملة ظريفة قصيرة.')) api('/api/voice/test', {}).catch(() => {}); }, 1200);
+};
+$('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '🔇 المايك مكتوم' : '🎤 كتم المايك'; };
+$('tone').onclick = testSound;
+$('lampBtn').onclick = () => { manualLamp = !lamp; setLamp(!lamp); $('panel').classList.add('hidden'); };
+$('openMenu').onclick = () => { if (!$('menuFrame').getAttribute('src')) $('menuFrame').src = '/menu?embed=1'; $('menuBox').classList.remove('hidden'); };
+$('closeMenu').onclick = () => $('menuBox').classList.add('hidden');
+addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'ordered') { Face.flash('happy', 2000); tell('الزبون بعت طلبه من المنيو ووصل المطبخ. قول جملة وحدة: بتجيبه أول ما يجهز. لا تبعت الطلب مرة تانية.'); Serve.sent(+(/^table(\d+)/.exec(where) || [])[1] || Serve.table, 9000); } });
+state('المسي الروبوت مرة وحدة', true);
+if (!$('key').value) api('/api/gemini/key').then((k) => { if (!k.have) state('اضغطي ⚙ وحطي مفتاح Gemini', true); }).catch(() => {});
+</script>
+</body>
+</html>

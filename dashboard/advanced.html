@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Opalide</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .top { display: flex; align-items: center; gap: 12px; padding: 16px 20px 6px; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 24px; }
+  .top .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .wrap { padding: 12px 20px 30px; display: grid; gap: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .kpi .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; }
+  .kpi .lb { color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 10px; }
+  .kpi .val { font-size: 26px; font-weight: 800; margin-top: 2px; }
+  .kpi .sub { color: var(--muted); font-size: 12px; }
+  .cols { display: grid; grid-template-columns: 3fr 2fr; gap: 16px; align-items: start; }
+  @media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+  .stack { display: grid; gap: 16px; }
+
+  .cam { position: relative; aspect-ratio: 16/9; background: linear-gradient(135deg, #1e293b, #0f172a); border-radius: 14px; overflow: hidden; }
+  .cam img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cam .ph { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: #cbd5e1; padding: 20px; }
+  .cam .ph b { display: block; color: #fff; font-size: 16px; margin: 8px 0 4px; }
+  .cam .tl { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; }
+  .cam .br { position: absolute; right: 10px; bottom: 10px; background: rgba(0, 0, 0, .55); color: #fff; padding: 6px 10px; border-radius: 10px; font-weight: 700; font-size: 13px; }
+  .rec { background: rgba(0, 0, 0, .55); color: #fff; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .scroll { overflow-x: auto; }
+  .thumb { width: 54px; height: 40px; object-fit: cover; border-radius: 8px; background: #e2e8f0; display: block; }
+  .nophoto { width: 54px; height: 40px; border-radius: 8px; background: #f1f5f9; display: grid; place-items: center; font-size: 18px; }
+
+  .visit { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .visit:last-child { border-bottom: 0; }
+  .visit .ppl { width: 42px; height: 42px; border-radius: 12px; background: #ccfbf1; color: var(--brand-dark); display: grid; place-items: center; font-weight: 800; }
+  .visit .info { flex: 1; }
+  .visit .info b { display: block; }
+  .list-scroll { max-height: 420px; overflow: auto; }
+
+  .bars .row { margin: 9px 0; }
+  .bars .row .t { display: flex; font-size: 13.5px; font-weight: 600; }
+  .bars .row .t span:last-child { margin-left: auto; font-weight: 800; }
+  .bars .track { height: 9px; border-radius: 6px; background: #f1f5f9; margin-top: 5px; overflow: hidden; }
+  .bars .fill { height: 100%; border-radius: 6px; background: var(--brand); }
+  canvas { width: 100%; height: 220px; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .menu-tbl input[type=text], .menu-tbl input[type=number] { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; }
+  .menu-tbl input.emoji { width: 52px; text-align: center; }
+  .menu-tbl input.price { width: 90px; }
+  .switch { position: relative; width: 44px; height: 24px; display: inline-block; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: #cbd5e1; border-radius: 99px; transition: .2s; cursor: pointer; }
+  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked + span { background: var(--brand); }
+  .switch input:checked + span::after { transform: translateX(20px); }
+  .addrow { display: grid; grid-template-columns: 60px 1fr 1fr 140px 100px auto; gap: 8px; margin-top: 12px; }
+  .addrow input, .addrow select { border: 1px solid var(--line); border-radius: 10px; padding: 9px; }
+  @media (max-width: 640px) { .addrow { grid-template-columns: 1fr 1fr; } }
+  .robot-status { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 12px; background: #f1f5f9; font-weight: 700; }
+  .robot-status .cmd { margin-left: auto; font-size: 12px; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: #fff; text-transform: uppercase; }
+  .targets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .targets button { padding: 12px 6px; border-radius: 12px; background: #ecfdf5; color: var(--brand-dark); font-weight: 800; font-size: 13.5px; border: 1.5px solid transparent; }
+  .targets button small { display: block; font-weight: 600; color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .targets button.on { border-color: var(--brand); background: var(--brand); color: #fff; }
+  .targets button.on small { color: #ccfbf1; }
+  .targets button.follow { background: #ede9fe; color: #5b21b6; }
+  .targets button.follow.on { background: #6d28d9; border-color: #6d28d9; color: #fff; }
+  .drive { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+  .pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; }
+  .pad button { border-radius: 10px; background: #f1f5f9; font-size: 18px; font-weight: 800; }
+  .pad button:active { background: var(--brand); color: #fff; }
+  .stopbtn { width: 100%; padding: 16px; font-size: 18px; background: var(--danger); color: #fff; border-radius: 14px; font-weight: 900; letter-spacing: 1px; }
+  .seen { margin-top: 12px; font-size: 13px; }
+  .seen div { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+  .seen div span:last-child { margin-left: auto; font-weight: 700; }
+  .vstate { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .vbtns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tbl-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tbl-chips button { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; background: #dcfce7; color: #166534; }
+  .tbl-chips button.busy { background: #fee2e2; color: #991b1b; }
+  .chat { max-height: 320px; overflow: auto; background: #f8fafc; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .chat .m { max-width: 85%; padding: 8px 12px; border-radius: 14px; font-size: 14px; line-height: 1.5; }
+  .chat .robot { background: #ccfbf1; align-self: flex-start; }
+  .chat .guest { background: #fff; border: 1px solid var(--line); align-self: flex-end; }
+  .chat .m small { display: block; color: var(--muted); font-size: 11px; }
+  .vtype { display: flex; gap: 8px; margin-top: 10px; }
+  .vtype input { flex: 1; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .mic-bar { height: 6px; border-radius: 4px; background: #e2e8f0; overflow: hidden; width: 80px; display: inline-block; vertical-align: middle; }
+  .mic-bar i { display: block; height: 100%; background: var(--st-ready); width: 0; transition: width .2s; }
+  .alarm { position: fixed; top: 0; left: 0; right: 0; z-index: 80; background: #b91c1c; color: #fff; padding: 14px 20px;
+           display: flex; align-items: center; gap: 14px; font-weight: 800; font-size: 18px; animation: blink 1s infinite alternate; }
+  .alarm img { height: 64px; border-radius: 8px; }
+  .alarm button { margin-left: auto; background: #fff; color: #b91c1c; padding: 10px 16px; border-radius: 10px; font-weight: 900; }
+  @keyframes blink { to { background: #7f1d1d; } }
+  .gstate { padding: 12px; border-radius: 12px; font-weight: 800; margin-bottom: 10px; }
+  .gstate.on { background: #1e1b4b; color: #c7d2fe; }
+  .gstate.off { background: #fefce8; color: #854d0e; }
+  .gmodes { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+  .alert-row { display: flex; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .alert-row.new { background: #fef2f2; }
+  .camrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+  .camrow .pill { background: #f1f5f9; color: var(--ink); }
+  #recBadge { background: #fee2e2; color: #b91c1c; }
+  .recs a { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>📊 Admin dashboard</h1>
+  <div style="margin:10px 0"><button class="btn" onclick="fetch('/api/live/greet',{method:'POST'})">▶ استقبال الزبون</button> <button class="btn danger" onclick="fetch('/api/live/stop',{method:'POST'})">■ وقف</button></div>
+  <span class="live" id="conn">LIVE</span>
+  <div class="right muted small"><span id="updated"></span> · <span id="ver"></span></div>
+</div>
+
+<div class="alarm hidden" id="alarm"><span>🚨</span><span id="alarmText"></span><a id="alarmPic" target="_blank"><img id="alarmImg" alt=""></a>
+  <button id="alarmOk">OK, seen</button></div>
+<div class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <div id="robotPanel"></div>
+
+  <div class="cols">
+    <div class="stack">
+      <div class="card">
+        <h3>🎥 Camera source <span class="right muted small" id="camStatus"></span>
+          <button class="btn sm light" id="camChange" style="margin-left:8px">Change</button></h3>
+        <div class="camrow">
+          <span class="muted small" id="camSource"></span>
+          <span class="pill" id="recBadge">● REC</span>
+          <span class="pill" id="camPeople">👥 0 in view</span>
+        </div>
+        <div class="muted small" id="camWhy"></div>
+      </div>
+
+      <div class="card">
+        <h3>🧾 Orders today <span class="right muted small">photo taken by the robot when ordering</span></h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Photo</th><th>#</th><th>Time</th><th>Table</th><th>What they bought</th><th>Total</th><th>Status</th></tr></thead>
+            <tbody id="orders"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📈 Today by hour
+          <span class="right legend"><span><i style="background:var(--brand)"></i>Orders</span><span><i style="background:var(--accent)"></i>Visitors</span></span>
+        </h3>
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <h3>🛠️ Robot setup <a href="/scan" target="_blank" class="btn sm light">🎯 Marker check</a><span class="right muted small" id="robotLink"></span></h3>
+        <div class="robot-status"><span id="robotStatus">...</span></div>
+        <div class="tune">
+          <div class="tune-row">
+            <span class="muted small" id="centerInfo">…</span>
+            <span style="display:flex;gap:6px">
+              <button class="btn sm light" id="cGo">⟲ Back to center</button>
+              <button class="btn sm light" id="cHere">📍 It's on the center now</button>
+            </span>
+          </div>
+          <div class="muted small"><b>Calibrate</b> – put the robot on the floor.
+            "Turn 1 step": 5 presses must make <b>one full circle</b>. "Forward 60 cm": measure with a ruler.
+            Too short → bigger number, too far → smaller. Saved automatically.</div>
+          <div class="tune-row">
+            <label>Turn 1 step <input type="number" id="tTurn" step="0.05" min="0.05" max="3"> s</label>
+            <button class="btn sm light" id="tTurnBtn">↻ Turn 1 step</button>
+          </div>
+          <div class="tune-row">
+            <label><span id="tMoveLbl">60 cm</span> = <input type="number" id="tMove" step="0.1" min="0.2" max="8"> s</label>
+            <span style="display:flex;gap:6px">
+              <button class="btn sm light" id="tFwdBtn">⬆ Forward</button>
+              <button class="btn sm light" id="tBackBtn">⬇ Back</button>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🌙 Night guard <span class="right"><button class="btn sm light" id="gSound">🔇 Alarm sound off</button></span></h3>
+        <div class="gstate" id="gState">…</div>
+        <div class="gmodes">
+          <button class="btn sm" data-gmode="auto">Auto (by hours)</button>
+          <button class="btn sm" data-gmode="on">Always on</button>
+          <button class="btn sm" data-gmode="off">Off</button>
+          <button class="btn sm light" id="gTest" style="margin-left:auto">🔔 Test alarm</button>
+        </div>
+        <div class="list-scroll" id="gAlerts" style="max-height:260px"></div>
+      </div>
+      <div class="card">
+        <h3>🗣️ Voice robot · reception <a href="/scan" target="_blank" class="btn sm light" style="margin-left:6px">🎯 Marker check</a> <span class="right muted small" id="vMic"></span></h3>
+        <div class="vstate"><span class="pill st-new" id="vState">off</span><span class="muted small" id="vInfo"></span>
+          <span class="mic-bar" title="microphone level"><i id="vLevel"></i></span></div>
+        <div class="muted small" id="vMicStatus" style="margin:-4px 0 4px"></div>
+        <div class="muted small" id="vAi" style="margin:0 0 10px"></div>
+        <div class="vbtns">
+          <button class="btn sm" id="vOn">▶ استقبال الزبون</button>
+          <button class="btn sm danger" id="vOff">■ Stop</button>
+          <button class="btn sm light" id="vSkip" title="Continue as if the robot reached the table / reception">⏭ Skip walking</button>
+          <button class="btn sm light" id="vNew">👋 New guest</button>
+
+        </div>
+        <div class="tbl-chips" id="vTables"></div>
+        <div class="chat" id="vChat"></div>
+        <div class="vtype">
+          <input id="vText" placeholder="Type what the guest says (for testing)… e.g. two burgers and a lemonade">
+          <button class="btn sm" id="vSend">Send</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>🚪 Who came in <span class="right"><button class="btn sm light" id="addVisit">+ Add manually</button></span></h3>
+        <div class="list-scroll" id="visits"></div>
+      </div>
+      <div class="card">
+        <h3>🏆 Best sellers</h3>
+        <div class="bars" id="top"></div>
+      </div>
+      <div class="card">
+        <h3>💾 Recordings</h3>
+        <div class="recs list-scroll" id="recs" style="max-height:220px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card menu-tbl">
+    <h3>🍽️ Menu & prices <span class="right muted small">changes appear on the robot instantly</span></h3>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Icon</th><th>Name</th><th>Robot understands (other ways to say it)</th><th>Category</th><th>Price</th><th>Available</th><th></th></tr></thead>
+        <tbody id="menu"></tbody>
+      </table>
+    </div>
+    <div class="addrow">
+      <input id="nEmoji" placeholder="🍽️" maxlength="4">
+      <input id="nName" placeholder="New dish name">
+      <input id="nAr" placeholder="Other ways to say it (comma separated)">
+      <input id="nCat" placeholder="Category" list="catList">
+      <input id="nPrice" type="number" step="any" min="0" placeholder="Price">
+      <button class="btn" id="addItem">Add</button>
+    </div>
+    <datalist id="catList"></datalist>
+  </div>
+</div>
+
+<script src="/static/common.js"></script>
+<script src="/static/robot_panel.js"></script>
+<script>
+let stats = null;
+
+const KPI = [
+  ['💰', '#ede9fe', 'Revenue today', (s) => money(s.revenue), (s) => `${s.orders} orders`],
+  ['🧾', '#dbeafe', 'Orders today', (s) => s.orders, (s) => `${s.items_sold} items sold`],
+  ['🏷️', '#dcfce7', 'Average order', (s) => money(s.avg_order), () => 'per order'],
+  ['🚪', '#ccfbf1', 'Visitors today', (s) => s.visitors, () => 'counted by camera'],
+  ['🔥', '#fef3c7', 'In the kitchen', (s) => s.active, (s) => `${s.ready} ready for robot`],
+  ['👥', '#fee2e2', 'In view now', (s) => s.people_now, () => 'robot camera'],
+];
+
+function renderKpis() {
+  $('#kpis').innerHTML = KPI.map(([ic, bg, lb, val, sub]) => `
+    <div class="card kpi"><div class="ic" style="background:${bg}">${ic}</div>
+    <div class="lb">${lb}</div><div class="val">${val(stats)}</div><div class="sub">${sub(stats)}</div></div>`).join('');
+}
+
+function renderTop() {
+  const top = stats.top_items;
+  const max = Math.max(1, ...top.map((t) => t.qty));
+  $('#top').innerHTML = top.map((t) => `
+    <div class="row"><div class="t"><span>${esc(t.emoji)} ${esc(t.name)}</span><span>${t.qty} · ${money(t.sales)}</span></div>
+    <div class="track"><div class="fill" style="width:${(t.qty / max) * 100}%"></div></div></div>`).join('')
+    || '<div class="empty">No sales yet</div>';
+}
+
+function drawChart() {
+  const cv = $('#chart');
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, W, H);
+  const nowH = new Date().getHours();
+  const hours = Array.from({ length: 12 }, (_, i) => (nowH - 11 + i + 24) % 24);
+  const o = hours.map((h) => stats.hourly_orders[h]);
+  const v = hours.map((h) => stats.hourly_visitors[h]);
+  const max = Math.max(1, ...o, ...v);
+  const top = 18, bottom = 22, chartH = H - top - bottom;
+  const slot = W / hours.length, bw = Math.min(16, slot * 0.3);
+  g.strokeStyle = '#e5e7eb'; g.lineWidth = 1;
+  for (let i = 0; i <= 3; i++) { const y = top + (chartH * i) / 3; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.font = '11px system-ui'; g.textAlign = 'center';
+  hours.forEach((h, i) => {
+    const cx = slot * i + slot / 2;
+    [[o[i], '#0f766e', -bw - 1], [v[i], '#f59e0b', 1]].forEach(([val, col, dx]) => {
+      const bh = (chartH * val) / max;
+      g.fillStyle = col;
+      g.beginPath();
+      if (g.roundRect) g.roundRect(cx + dx, top + chartH - bh, bw, bh, [4, 4, 0, 0]); else g.rect(cx + dx, top + chartH - bh, bw, bh);
+      g.fill();
+      if (val) { g.fillStyle = '#0f172a'; g.fillText(val, cx + dx + bw / 2, top + chartH - bh - 4); }
+    });
+    g.fillStyle = i === hours.length - 1 ? '#0f172a' : '#64748b';
+    g.fillText(String(h).padStart(2, '0') + 'h', cx, H - 6);
+  });
+}
+
+async function loadStats() {
+  stats = await api('/api/stats');
+  renderKpis(); renderTop(); drawChart();
+  $('#updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+}
+
+async function loadOrders() {
+  const list = await api('/api/orders?limit=60');
+  $('#orders').innerHTML = list.map((o) => `
+    <tr>
+      <td>${o.snapshot ? `<a href="/snapshots/${encodeURIComponent(o.snapshot)}" target="_blank"><img class="thumb" src="/snapshots/${encodeURIComponent(o.snapshot)}" loading="lazy"></a>` : '<div class="nophoto">👤</div>'}</td>
+      <td><b>${o.id}</b></td>
+      <td style="white-space:nowrap">${hhmm(o.created_at)}</td>
+      <td>${o.table_no}</td>
+      <td>${o.items.map((i) => `${i.qty}× ${esc(i.name)}`).join(', ')}${o.note ? `<div class="muted small">📝 ${esc(o.note)}</div>` : ''}</td>
+      <td><b>${money(o.total)}</b></td>
+      <td>${statusPill(o.status)}</td>
+    </tr>`).join('') || '<tr><td colspan="7" class="empty">No orders yet today</td></tr>';
+}
+
+async function loadVisits() {
+  const list = await api('/api/visits');
+  $('#visits').innerHTML = list.map((v) => `
+    <div class="visit">
+      ${v.snapshot ? `<a href="/snapshots/${encodeURIComponent(v.snapshot)}" target="_blank"><img class="thumb" src="/snapshots/${encodeURIComponent(v.snapshot)}" loading="lazy"></a>` : '<div class="ppl">👥</div>'}
+      <div class="info"><b>${v.people} ${v.people === 1 ? 'person' : 'people'} came in</b>
+        <span class="muted small">${hhmm(v.entered_at)} · ${since(v.entered_at)} ago · ${esc(v.source)}</span></div>
+    </div>`).join('') || '<div class="empty"><span class="big">🚪</span>No visitors yet today</div>';
+}
+
+async function loadMenu() {
+  const menu = await api('/api/menu');
+  $('#catList').innerHTML = [...new Set(menu.map((m) => m.category))].map((c) => `<option value="${esc(c)}">`).join('');
+  $('#menu').innerHTML = menu.map((m) => `
+    <tr data-id="${m.id}">
+      <td><input type="text" class="emoji" value="${esc(m.emoji)}" data-f="emoji"></td>
+      <td><input type="text" value="${esc(m.name)}" data-f="name"></td>
+      <td><input type="text" value="${esc(m.keywords || '')}" data-f="keywords" title="Different ways people say it, separated by commas"></td>
+      <td><input type="text" value="${esc(m.category)}" data-f="category"></td>
+      <td><input type="number" class="price" step="any" min="0" value="${m.price}" data-f="price"></td>
+      <td><label class="switch"><input type="checkbox" data-f="available" ${m.available ? 'checked' : ''}><span></span></label></td>
+      <td style="white-space:nowrap"><button class="btn sm" data-save="${m.id}">Save</button> <button class="btn sm danger" data-del="${m.id}">✕</button></td>
+    </tr>`).join('');
+}
+
+async function loadCamera() {
+  try {
+    const c = await api('/api/camera');
+    $('#camStatus').textContent = c.online ? `Live · ${c.fps} fps · ${c.resolution || ''}` : 'Offline';
+    $('#camSource').textContent = 'Camera: ' + (c.source || 'none');
+    camSource = c.source;
+    $('#camWhy').textContent = c.online ? '' : c.status;
+    $('#recBadge').classList.toggle('hidden', !c.recording);
+    $('#camPeople').textContent = c.detecting ? `👥 ${c.people_now} in view` : '👥 detection off';
+  } catch (_) { /* server offline */ }
+}
+
+let camSource = '';
+$('#camChange').onclick = async () => {
+  const url = prompt('Camera: type  browser  (robot phone front camera on /customer) or an IP Webcam address, e.g. 10.105.246.136:8080', camSource || 'browser');
+  if (url === null) return;
+  await api('/api/camera/source', { url: url.trim() });
+  toast('Connecting to the camera...');
+  loadCamera();
+};
+
+
+async function loadRecordings() {
+  const recs = await api('/api/recordings');
+  $('#recs').innerHTML = recs.map((r) => `<a href="/recordings/${encodeURIComponent(r.name)}">🎬 ${esc(r.name)}<span class="muted">${r.mb} MB ⬇</span></a>`).join('')
+    || '<div class="empty small">No recordings yet</div>';
+}
+
+document.addEventListener('click', async (e) => {
+  const save = e.target.closest('[data-save]');
+  const del = e.target.closest('[data-del]');
+  if (save) {
+    const row = save.closest('tr');
+    const body = {};
+    row.querySelectorAll('[data-f]').forEach((i) => { body[i.dataset.f] = i.type === 'checkbox' ? i.checked : i.value; });
+    body.price = Number(body.price);
+    await api('/api/menu/' + save.dataset.save, body);
+    toast('Saved ✓');
+  }
+  if (del && confirm('Delete this dish from the menu?')) {
+    await api('/api/menu/' + del.dataset.del, { delete: true });
+    toast('Deleted');
+  }
+});
+
+document.addEventListener('change', async (e) => {
+  if (e.target.matches('.switch input')) {
+    const id = e.target.closest('tr').dataset.id;
+    await api('/api/menu/' + id, { available: e.target.checked });
+    toast(e.target.checked ? 'Now available' : 'Marked as sold out');
+  }
+});
+
+$('#addItem').onclick = async () => {
+  const name = $('#nName').value.trim();
+  if (!name) { toast('Enter a dish name'); return; }
+  await api('/api/menu', { name, category: $('#nCat').value.trim() || 'Mains', price: Number($('#nPrice').value || 0), emoji: $('#nEmoji').value.trim() || '🍽️', keywords: $('#nAr').value.trim() });
+  ['#nName', '#nAr', '#nCat', '#nPrice', '#nEmoji'].forEach((s) => { $(s).value = ''; });
+  toast('Dish added');
+};
+
+$('#addVisit').onclick = async () => {
+  const n = Number(prompt('How many people came in?', '1'));
+  if (n >= 1) await api('/api/visits', { people: n });
+};
+
+let robotTargets = [];
+async function loadRobot() {
+  try {
+    const r = await api('/api/robot');
+    $('#robotStatus').textContent = r.status + (r.search && r.phase !== 'drive' && r.phase !== 'align' ? `  · circle ${r.search.circle}/${r.search.circles}` : '');
+    if (r.tuning && document.activeElement !== $('#tTurn') && document.activeElement !== $('#tMove')) {
+      $('#tTurn').value = r.tuning.turn_step_s; $('#tMove').value = r.tuning.move_s;
+      $('#tMoveLbl').textContent = r.tuning.move_cm + ' cm';
+    }
+    $('#centerInfo').textContent = r.away ? `📍 Out at ${r.at || '…'} (${r.tuning ? r.tuning.move_cm : 60} cm from center)` : '📍 At the center point';
+    $('#robotLink').textContent = r.robot_url ? (r.link_ok === false ? '⚠️ robot not reachable' : (r.link_ok ? '✅ ' : '') + 'robot ' + r.robot_url) : 'simulation (no ESP32 set)';
+  } catch (_) { /* offline */ }
+}
+
+async function saveTuning() {
+  await api('/api/robot/tuning', { turn_step_s: parseFloat($('#tTurn').value), move_s: parseFloat($('#tMove').value) });
+}
+$('#tTurn').onchange = saveTuning;
+$('#tMove').onchange = saveTuning;
+async function testStep(kind) {
+  try { await saveTuning(); await api('/api/robot/test_step', { kind }); }
+  catch (_) { toast('Press STOP first – the robot is busy'); }
+  loadRobot();
+}
+$('#tTurnBtn').onclick = () => testStep('turn');
+$('#tFwdBtn').onclick = () => testStep('forward');
+$('#tBackBtn').onclick = () => testStep('back');
+$('#cGo').onclick = async () => { await api('/api/robot/center', { action: 'go' }); loadRobot(); };
+$('#cHere').onclick = async () => { await api('/api/robot/center', { action: 'here' }); toast('OK – robot is on the center point'); loadRobot(); };
+
+let vData = null;
+async function loadVoice() {
+  try { vData = await api('/api/voice'); } catch (_) { return; }
+  const m = vData.mic || {};
+  $('#vState').textContent = vData.state_label || vData.state_ar;
+
+  $('#vState').className = 'pill ' + (vData.state === 'off' ? 'st-served' : vData.state === 'take_order' || vData.state === 'confirm' ? 'st-ready' : 'st-new');
+  $('#vInfo').textContent = [vData.table ? `Table ${vData.table}` : '', vData.party ? `${vData.party} guests` : '',
+    vData.cart.length ? vData.cart.map((c) => `${c.qty}× ${c.name}`).join(', ') + ` · ${money(vData.total)}` : ''].filter(Boolean).join(' · ');
+  $('#vMic').textContent = m.muted ? '🔊 robot speaking' : m.listening ? '🎤 listening' : '⚠️ mic not ready';
+  $('#vMicStatus').textContent = m.listening ? '' : 'Mic: ' + (m.status || 'off') + ' — you can still type below.';
+  const ai = vData.ai || {};
+  $('#vAi').textContent = (ai.ready ? '🧠 AI: ' : '🧠 AI not ready: ') + (ai.status || '') + (vData.thinking ? ' · thinking…' : '')
+    + (vData.open === false ? ' · 🌙 restaurant closed now' : '');
+  $('#vLevel').style.width = Math.round((m.level || 0) * 100) + '%';
+  $('#vTables').innerHTML = vData.tables.map((t) => {
+    const busy = vData.busy_tables.includes(t);
+    return `<button class="${busy ? 'busy' : ''}" data-vt="${t}" data-busy="${busy ? 0 : 1}" title="Click to mark ${busy ? 'free' : 'busy'}">Table ${t} · ${busy ? 'busy' : 'free'}</button>`;
+  }).join('');
+  const chat = $('#vChat');
+  const atBottom = chat.scrollTop + chat.clientHeight >= chat.scrollHeight - 30;
+  chat.innerHTML = vData.log.map((e) => `<div class="m ${e.who}"><small>${e.who === 'robot' ? '🤖 Robot' : '🙂 Guest' + (e.source === 'typed' ? ' (typed)' : '')} · ${e.at}</small>${esc(e.text)}</div>`).join('')
+    || '<div class="muted small" style="text-align:center">Start reception mode, then talk to the robot (or type below).</div>';
+  if (atBottom) chat.scrollTop = chat.scrollHeight;
+}
+$('#vOn').onclick = async () => { await api('/api/live/greet', {}); };
+$('#vOff').onclick = async () => { await api('/api/live/stop', {}); };
+$('#vSkip').onclick = async () => { await api('/api/voice/skip', {}); loadVoice(); };
+$('#vNew').onclick = async () => { await api('/api/live/greet', {}); };
+
+const sendTyped = async () => {
+  const t = $('#vText').value.trim();
+  if (!t) return;
+  $('#vText').value = '';
+  await api('/api/voice/text', { text: t });
+  loadVoice();
+};
+$('#vSend').onclick = sendTyped;
+$('#vText').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendTyped(); });
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-vt]');
+  if (b) { await api('/api/voice/table', { table: Number(b.dataset.vt), busy: b.dataset.busy === '1' }); loadVoice(); }
+});
+
+// ------------------------------------------------------------ night guard
+let alarmSound = false, alarmCtx = null, alarmTimer = null;
+function siren() {
+  if (!alarmSound || !alarmCtx) return;
+  let n = 0;
+  clearInterval(alarmTimer);
+  alarmTimer = setInterval(() => {
+    const t = alarmCtx.currentTime, o = alarmCtx.createOscillator(), g = alarmCtx.createGain();
+    o.type = 'square'; o.frequency.setValueAtTime(n % 2 ? 660 : 990, t);
+    g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    o.connect(g).connect(alarmCtx.destination); o.start(t); o.stop(t + 0.36);
+    if (++n > 8) clearInterval(alarmTimer);
+  }, 400);
+}
+$('#gSound').onclick = () => {
+  alarmSound = !alarmSound;
+  if (alarmSound && !alarmCtx) alarmCtx = new (window.AudioContext || window.webkitAudioContext)();
+  $('#gSound').textContent = alarmSound ? '🔔 Alarm sound on' : '🔇 Alarm sound off';
+};
+function showAlarm(a) {
+  $('#alarmText').textContent = `${a.text} · ${hhmm(a.at)}`;
+  if (a.snapshot) { $('#alarmPic').href = '/snapshots/' + encodeURIComponent(a.snapshot); $('#alarmImg').src = '/snapshots/' + encodeURIComponent(a.snapshot); $('#alarmPic').classList.remove('hidden'); }
+  else $('#alarmPic').classList.add('hidden');
+  $('#alarm').classList.remove('hidden');
+  siren();
+}
+$('#alarmOk').onclick = async () => { $('#alarm').classList.add('hidden'); clearInterval(alarmTimer); await api('/api/guard/seen', {}); loadGuard(); };
+$('#gTest').onclick = () => api('/api/guard/test', {});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-gmode]');
+  if (b) { await api('/api/guard/mode', { mode: b.dataset.gmode }); loadGuard(); }
+});
+async function loadGuard() {
+  let g;
+  try { g = await api('/api/guard'); } catch (_) { return; }
+  $('#gState').className = 'gstate ' + (g.active ? 'on' : 'off');
+  $('#gState').textContent = g.active ? `🌙 Guarding now (${g.now}) · camera watches for people`
+    : `☀️ Restaurant ${g.open ? 'open' : 'closed'} (${g.now}) · guard ${g.mode === 'off' ? 'switched off' : 'starts at ' + g.close_time}`;
+  document.querySelectorAll('[data-gmode]').forEach((b) => { b.className = 'btn sm ' + (b.dataset.gmode === g.mode ? '' : 'light'); });
+  $('#gAlerts').innerHTML = g.alerts.map((a) => `<div class="alert-row ${a.seen ? '' : 'new'}">
+      ${a.snapshot ? `<a href="/snapshots/${encodeURIComponent(a.snapshot)}" target="_blank"><img class="thumb" src="/snapshots/${encodeURIComponent(a.snapshot)}" loading="lazy"></a>` : '<div class="nophoto">🌙</div>'}
+      <div><b>${esc(a.text)}</b><div class="muted small">${a.at.replace('T', ' ')}</div></div></div>`).join('')
+    || '<div class="empty small">No alerts. Open hours ' + g.open_time + '–' + g.close_time + '</div>';
+}
+
+const refreshAll = debounce(() => { loadStats(); loadOrders(); loadVisits(); }, 250);
+
+(async () => {
+  await loadConfig();
+  try { $('#ver').textContent = (await api('/api/config')).version; } catch (_) {}
+  await Promise.all([loadStats(), loadOrders(), loadVisits(), loadMenu(), loadCamera(), loadRecordings()]);
+  RobotPanel.mount($('#robotPanel'), { theme: 'light' });
+  loadRobot();
+  setInterval(loadRobot, 1000);
+  loadVoice();
+  setInterval(loadVoice, 1500);
+  loadGuard();
+  setInterval(loadGuard, 10000);
+  setInterval(loadCamera, 3000);
+  setInterval(loadStats, 15000);
+  setInterval(loadRecordings, 60000);
+  window.addEventListener('resize', debounce(drawChart, 150));
+  live((type, data) => {
+    if (type === 'order_new') toast(`🧾 New order #${data.id} · Table ${data.table_no} · ${money(data.total)}`);
+    if (type === 'visit') toast(`🚪 ${data.people} ${data.people === 1 ? 'person' : 'people'} came in`);
+    if (type === 'robot') { toast(data.text); loadRobot(); return; }
+    if (type === 'notice') { toast(data.text); return; }
+    if (type === 'guard_alert') { showAlarm(data); loadGuard(); return; }
+    if (type === 'guard_state') { loadGuard(); return; }
+    if (type.startsWith('voice_')) { if (type !== 'voice_partial') loadVoice(); return; }
+    if (type === 'menu') loadMenu();
+    else refreshAll();
+  }, (ok) => {
+    $('#conn').classList.toggle('off', !ok);
+    $('#conn').textContent = ok ? 'LIVE' : 'OFFLINE';
+  });
+})();
+</script>
+</body>
+</html>

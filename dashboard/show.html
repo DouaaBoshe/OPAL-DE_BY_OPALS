@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سكريبت العرض</title><link rel="stylesheet" href="/static/look.css">
+<style>
+  :root{--ink:#0f3550;--soft:#4b6b80;--bot:#1583ab}
+  body{background:#eef5f9;color:var(--ink);min-height:100dvh;padding-bottom:210px}
+  header{display:flex;align-items:center;gap:10px;padding:14px 16px;max-width:860px;margin:auto}
+  header h1{flex:1;margin:0;font-size:22px;font-weight:800}
+  header a,header button{height:46px;padding:0 16px;border-radius:12px;background:#fff;color:var(--ink);font-weight:700;font-size:16px;text-decoration:none;display:grid;place-items:center}
+  #now{max-width:860px;margin:0 auto;padding:0 16px}
+  #who{font-weight:750;color:var(--soft);font-size:17px;min-height:27px}
+  #line{font-weight:750;font-size:clamp(25px,5.4vw,42px);line-height:1.5;margin:4px 0 0;min-height:3em;text-wrap:pretty}
+  #note{color:#9b2318;font-weight:700;font-size:17px;min-height:26px;margin:6px 0 0}
+  ol{list-style:none;margin:20px auto 0;padding:0 8px;max-width:860px}
+  .sc{font-weight:800;font-size:17px;padding:20px 8px 6px}
+  li button{width:100%;text-align:start;display:grid;grid-template-columns:86px 1fr;gap:10px;padding:12px 8px;border-radius:12px;font-size:17px;line-height:1.55;font-weight:500}
+  li b{font-weight:750;color:var(--soft);font-size:15px;line-height:1.8}li.say b{color:var(--bot)}
+  li.done{opacity:.5}li.here button{background:var(--ink);color:#fff;opacity:1}li.here b{color:#8fe3ff}
+  #bar{position:fixed;inset-inline:0;bottom:0;background:#fff;padding:12px 14px max(12px,env(safe-area-inset-bottom));box-shadow:0 -8px 26px #0f35551f}
+  #bar .in{max-width:832px;margin:auto;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  #bar button{height:58px;border-radius:14px;font-weight:800;font-size:18px;background:#e3eef4}
+  #next{grid-column:1/-1;height:84px!important;font-size:26px!important;background:#0d7f58!important;color:#fff}#next:active,#bar button:active{transform:scale(.985)}
+  #pause{background:#c62f22!important;color:#fff}#pause.go{background:#0d7f58!important}
+  #edit{position:fixed;inset:0;background:#eef5f9;z-index:30;display:grid;grid-template-rows:auto 1fr auto;gap:10px;padding:14px}#edit[hidden]{display:none}
+  #edit p{margin:0;font-size:15px;line-height:1.7;color:var(--soft)}#edit textarea{width:100%;height:100%;border:2px solid #c3d6e3;border-radius:14px;padding:14px;font:500 17px/1.9 Alex,system-ui;color:var(--ink);resize:none}
+  #edit div{display:flex;gap:10px}#edit button{flex:1;height:56px;border-radius:14px;font-weight:800;font-size:18px;background:#fff}#save{background:#0d7f58!important;color:#fff}
+</style>
+</head>
+<body>
+<header><h1>السكريبت</h1><button id="openEdit">✏️ عدّل</button><a href="/admin">المدير</a></header>
+<div id="now"><div id="who"></div><p id="line">عم حمّل…</p><p id="note"></p></div>
+<ol id="list"></ol>
+<div id="bar"><div class="in"><button id="next">ابدأ العرض</button><button id="back">عيد يلي قبل</button><button id="pause">⏸ وقّف</button><button id="end">أنهي العرض</button></div></div>
+<div id="edit" hidden>
+  <p>كل سطر خطوة: <b>قول:</b> الروبوت بيحكي، <b>ممثل:</b> حدا منكم بيحكي، <b>روح:</b> طاولة 1 أو المطبخ، <b>رجوع</b>، <b>استنى:</b> 2، <b>وش:</b> فرحان، <b>اسمع:</b> أسئلة الناس.</p>
+  <textarea id="text" spellcheck="false"></textarea>
+  <div><button id="save">احفظ</button><button id="cancel">بلا حفظ</button></div>
+</div>
+<script src="/static/common.js"></script>
+<script>
+const id = (x) => document.getElementById(x), WHO = { say: '🤖 الروبوت', actor: '🎭 أنتم', go: '🛞 بيروح', home: '🛞 بيرجع', wait: '⏳ استراحة', face: '🙂 وشّه', light: '💡 الضو', listen: '👂 أسئلة', order: '🧾 طلب' };
+let S = { steps: [] }, lastScroll = -1;
+const post = async (cmd, body = {}) => { try { show(await api('/api/show/' + cmd, body)); } catch (_) { id('note').textContent = 'اللابتوب ما عم يرد. تأكدوا من الشبكة.'; } };
+const words = (s) => s.kind === 'go' ? 'على ' + s.text : s.kind === 'wait' ? s.text + ' ثانية' : s.text;
+function list() {
+  let sc = '', h = '';
+  S.steps.forEach((s, i) => { if (s.scene !== sc) { sc = s.scene; h += `<li class="sc">${esc(sc)}</li>`; } h += `<li class="step ${s.kind}" data-i="${i}"><button><b>${WHO[s.kind]}</b><span>${esc(words(s))}</span></button></li>`; });
+  id('list').innerHTML = h; lastScroll = -1;
+}
+function show(d) {
+  S = { ...S, ...d }; const s = S.steps[S.idx]; if (!s) { id('line').textContent = 'السكريبت فاضي. اضغطوا «عدّل» واكتبوا أول سطر.'; return; }
+  const next = S.steps[S.idx + 1], wait = S.on && ['actor', 'listen', 'waiting'].includes(S.state);
+  id('who').textContent = S.paused ? '⏸ موقوف' : !S.on ? (S.state === 'done' ? '✅ خلص العرض' : 'جاهز. أول سطر:') : WHO[s.kind] + (S.state === 'moving' ? '، عالطريق' : '');
+  id('line').textContent = words(s); id('note').textContent = S.note || (S.bad?.length ? S.bad.join(' · ') : '');
+  id('next').textContent = !S.on ? 'ابدأ العرض' : s.kind === 'listen' ? 'خلصوا الأسئلة، كمّل' : wait ? (next ? 'التالي' : 'خلص') : 'تخطّى';
+  id('next').style.opacity = S.on && !wait ? .55 : 1;
+  id('pause').textContent = S.paused ? '▶ كمّل' : '⏸ وقّف'; id('pause').classList.toggle('go', S.paused);
+  document.querySelectorAll('.step').forEach((l) => { const i = +l.dataset.i; l.classList.toggle('here', S.on && i === S.idx); l.classList.toggle('done', S.on && i < S.idx); });
+  if (S.on && lastScroll !== S.idx) { lastScroll = S.idx; const l = document.querySelector('.here'); if (l) { const r = l.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 220) scrollBy({ top: r.top - innerHeight * .4, behavior: 'smooth' }); } }
+}
+let lock = 0; const next = () => { if (Date.now() - lock < 450) return; lock = Date.now(); post(S.on ? 'next' : 'play', S.on ? {} : { i: 0 }); };   // a double tap must not skip a line
+id('next').onclick = () => (S.paused ? post('pause', { on: false }) : next());
+id('back').onclick = () => post('back'); id('pause').onclick = () => post('pause', { on: !S.paused }); id('end').onclick = () => post('stop');
+id('list').onclick = (e) => { const l = e.target.closest('.step'); if (l) post('play', { i: +l.dataset.i }); };
+addEventListener('keydown', (e) => {                              // keyboard, or a presenter clicker
+  if (!id('edit').hidden) return; if (['ArrowLeft', 'PageDown', 'Enter', ' '].includes(e.key)) { e.preventDefault(); if (!e.repeat) id('next').onclick(); }
+  if (['ArrowRight', 'PageUp'].includes(e.key)) { e.preventDefault(); post('back'); } if (['Escape', 'b', 'B', '.'].includes(e.key)) { e.preventDefault(); post('pause', { on: !S.paused }); }
+});
+id('openEdit').onclick = async () => { if (S.on && !S.paused) await post('pause', { on: true }); id('text').value = (await api('/api/show/text')).text; id('edit').hidden = false; };
+id('cancel').onclick = () => { id('edit').hidden = true; };
+id('save').onclick = async () => { const d = await api('/api/show/text', { text: id('text').value }); S = d; list(); show(d); if (d.bad.length) alert(d.bad.join('\n')); else id('edit').hidden = true; };
+const all = async () => { const d = await api('/api/show'); const changed = JSON.stringify(d.steps) !== JSON.stringify(S.steps); S = d; if (changed) list(); show(d); };
+all().catch(() => { id('line').textContent = 'اللابتوب ما عم يرد.'; }); live((t, d) => { if (t === 'show') show(d); }); setInterval(() => all().catch(() => {}), 4000);
+const awake = () => navigator.wakeLock?.request('screen').catch(() => {}); awake(); addEventListener('pointerup', awake);
+</script>
+</body>
+</html>

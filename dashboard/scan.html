@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marker check · Opalide</title>
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  body { background: #0b1220; color: #e2e8f0; min-height: 100vh; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid #1e293b; flex-wrap: wrap; }
+  .top h1 { margin: 0; font-size: 22px; }
+  .top .right { margin-left: auto; display: flex; gap: 8px; }
+  .top button { background: #1e293b; color: #e2e8f0; padding: 9px 14px; border-radius: 10px; font-weight: 700; }
+  .top button.on { background: #14532d; color: #bbf7d0; }
+  .wrap { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; padding: 16px; }
+  @media (max-width: 950px) { .wrap { grid-template-columns: 1fr; } }
+  .cam { position: relative; background: #000; border-radius: 18px; overflow: hidden; aspect-ratio: 4/3; display: grid; place-items: center; color: #64748b; text-align: center; }
+  .cam img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .cam .info { position: absolute; left: 10px; bottom: 10px; background: rgba(0,0,0,.6); padding: 6px 10px; border-radius: 10px; font-size: 13px; color: #fff; }
+  .banner { border-radius: 18px; padding: 22px; text-align: center; background: #111a2e; border: 3px solid #1e293b; transition: .2s; }
+  .banner .big { font-size: 46px; font-weight: 900; letter-spacing: 1px; }
+  .banner .sub { font-size: 18px; margin-top: 6px; opacity: .85; }
+  .banner.ok { background: #052e16; border-color: #22c55e; color: #bbf7d0; animation: flash .4s; }
+  .banner.unknown { background: #451a03; border-color: #f59e0b; color: #fde68a; }
+  @keyframes flash { from { transform: scale(1.04); } }
+  .dir { display: flex; justify-content: center; gap: 6px; margin-top: 12px; font-size: 26px; }
+  .dir span { opacity: .25; }
+  .dir span.on { opacity: 1; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .mk { background: #111a2e; border-radius: 14px; padding: 12px; border: 2px solid #1e293b; }
+  .mk .id { font-size: 13px; opacity: .7; }
+  .mk .nm { font-size: 16px; font-weight: 800; margin: 2px 0 6px; }
+  .mk .st { font-size: 13px; font-weight: 700; }
+  .mk.now { border-color: #22c55e; background: #052e16; }
+  .mk.now .st { color: #4ade80; }
+  .mk.before .st { color: #93c5fd; }
+  .mk.never .st { color: #64748b; }
+  .help { margin-top: 16px; font-size: 14px; line-height: 1.6; color: #94a3b8; background: #111a2e; border-radius: 14px; padding: 12px 16px; }
+  .help b { color: #e2e8f0; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>🎯 Marker check</h1>
+  <span class="live" id="conn">LIVE</span>
+  <div class="right">
+    <button id="soundBtn">🔇 Sound off</button>
+    <button id="resetBtn">↺ Reset list</button>
+  </div>
+</div>
+
+<div class="wrap">
+  <div>
+    <div class="cam" id="cam"><span id="camMsg">📷 Waiting for the robot camera…</span><img id="img" alt="" class="hidden">
+      <div class="info" id="camInfo"></div></div>
+  </div>
+  <div>
+    <div class="banner" id="banner">
+      <div class="big" id="bigText">No marker</div>
+      <div class="sub" id="subText">Hold a printed marker in front of the robot camera</div>
+      <div class="dir" id="dir"><span>⬅️</span><span>⬆️</span><span>➡️</span></div>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="help">
+      <b>How to test:</b> print <b>markers.pdf</b> at 100% (black square = 15 cm). Hold a page in front of the robot phone's
+      camera, 50 cm to 3 m away. When it is read, the big box turns <b style="color:#4ade80">green</b> and shows the place,
+      the distance and the direction. Check every marker once: all 6 should become green.<br>
+      <b>Not read?</b> More light, hold it flat and still, keep the white border around the black square, don't cover it with fingers.
+    </div>
+  </div>
+</div>
+
+<script src="/static/common.js"></script>
+<script>
+let soundOn = false, audio = null, lastVisible = new Set(), resetAt = 0;
+
+function beep() {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = 1046;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.22);
+}
+function sayIt(text) {
+  if (!soundOn || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; speechSynthesis.speak(u);
+}
+$('#soundBtn').onclick = () => {
+  soundOn = !soundOn;
+  if (soundOn && !audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  $('#soundBtn').textContent = soundOn ? '🔔 Sound on' : '🔇 Sound off';
+  $('#soundBtn').classList.toggle('on', soundOn);
+};
+$('#resetBtn').onclick = () => { resetAt = Date.now(); render(lastData); };
+
+let lastData = null;
+function render(r) {
+  if (!r) return;
+  const visible = (r.visible || []);
+  const known = visible.filter((m) => r.markers.some((k) => k.id === m.id));
+  const banner = $('#banner');
+  const dirs = $('#dir').children;
+  [...dirs].forEach((d) => d.classList.remove('on'));
+  if (known.length) {
+    const m = known.reduce((a, b) => ((a.distance_cm || 1e9) < (b.distance_cm || 1e9) ? a : b));
+    banner.className = 'banner ok';
+    $('#bigText').textContent = '✅ ' + m.name.toUpperCase();
+    const side = m.angle_deg < -8 ? 'to the left' : m.angle_deg > 8 ? 'to the right' : 'straight ahead';
+    $('#subText').textContent = `Marker ${m.id} · ${m.distance_cm ? Math.round(m.distance_cm) + ' cm away' : ''} · ${side}`
+      + (known.length > 1 ? ` · also sees: ${known.filter((x) => x !== m).map((x) => x.name).join(', ')}` : '');
+    dirs[m.angle_deg < -8 ? 0 : m.angle_deg > 8 ? 2 : 1].classList.add('on');
+  } else if (visible.length) {
+    banner.className = 'banner unknown';
+    $('#bigText').textContent = '⚠️ Unknown marker';
+    $('#subText').textContent = `Marker ID ${visible.map((v) => v.id).join(', ')} is not one of ours (we use 1–6, DICT_4X4_50)`;
+  } else {
+    banner.className = 'banner';
+    $('#bigText').textContent = 'No marker';
+    $('#subText').textContent = 'Hold a printed marker in front of the robot camera';
+  }
+  // new marker appeared -> sound + say its name
+  const nowIds = new Set(known.map((m) => m.id));
+  known.forEach((m) => { if (!lastVisible.has(m.id)) { beep(); sayIt(m.name); } });
+  lastVisible = nowIds;
+
+  $('#grid').innerHTML = r.markers.map((m) => {
+    const fresh = m.ago_s != null && (Date.now() - m.ago_s * 1000) > resetAt;
+    const cls = m.visible ? 'now' : fresh ? 'before' : 'never';
+    const st = m.visible ? `● SEEN NOW · ${Math.round(m.distance_cm || 0)} cm`
+      : fresh ? `✓ read ${m.ago_s < 60 ? Math.round(m.ago_s) + 's' : Math.round(m.ago_s / 60) + ' min'} ago`
+      : '○ not seen yet';
+    return `<div class="mk ${cls}"><div class="id">Marker ID ${m.id}</div><div class="nm">${esc(m.name)}</div><div class="st">${st}</div></div>`;
+  }).join('');
+}
+
+async function poll() {
+  try { lastData = await api('/api/robot'); render(lastData); } catch (_) {}
+  setTimeout(poll, 300);
+}
+
+async function camera() {
+  try {
+    const c = await api('/api/camera');
+    const img = $('#img');
+    $('#camInfo').textContent = c.online ? `${c.fps} fps · ${c.resolution || ''}` : '';
+    if (c.online && img.classList.contains('hidden') && !img.dataset.loading) { img.dataset.loading = '1'; img.src = '/video_feed?t=' + Date.now(); }
+    if (!c.online) { img.classList.add('hidden'); $('#camMsg').textContent = '📷 ' + c.status; }
+  } catch (_) {}
+}
+$('#img').onload = () => { delete $('#img').dataset.loading; $('#img').classList.remove('hidden'); };
+$('#img').onerror = () => { delete $('#img').dataset.loading; $('#img').classList.add('hidden'); };
+
+(async () => {
+  await loadConfig();
+  poll();
+  camera();
+  setInterval(camera, 2000);
+  live(() => {}, (ok) => { $('#conn').classList.toggle('off', !ok); $('#conn').textContent = ok ? 'LIVE' : 'OFFLINE'; });
+})();
+</script>
+</body>
+</html>

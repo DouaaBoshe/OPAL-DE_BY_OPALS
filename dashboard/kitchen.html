@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مطبخ أوبالايد</title><link rel="stylesheet" href="/static/look.css">
+<style>
+  body{background:#0b2a30;color:#eafcff;min-height:100dvh}
+  /* the pass: warm lamps over the plates */
+  header{display:flex;align-items:center;gap:16px;padding:14px 22px;flex-wrap:wrap}
+  header h1{margin:0;font-size:26px;font-weight:850}
+  #clock{margin-inline-start:auto;font-size:28px;font-weight:300}
+  header button{height:46px;border-radius:12px;padding:0 16px;background:#17474f;font-weight:650}header button.on{background:#ffb45a;color:#2a1400}
+  #net{font-weight:650;color:#ffb0a6}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding:0 18px 24px;align-items:start}
+  #rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .lane{position:relative;padding-top:38px;min-height:62vh}
+  .lane::before{content:"";position:absolute;top:0;inset-inline:0;height:8px;border-radius:4px;background:#17474f}
+  .lane.hot::before{background:#ffb45a;box-shadow:0 10px 46px 16px rgba(255,170,80,.32)}
+  .lane>h2{margin:-18px 4px 14px;font-size:19px;font-weight:750;display:flex;justify-content:space-between}.lane>h2 b{font-weight:300;font-size:26px;line-height:1}
+  .tk{background:#fff;color:#12303a;border-radius:6px 6px 18px 18px;margin-bottom:14px;padding:14px 14px 12px;position:relative}
+  .tk::before{content:"";position:absolute;top:-9px;left:50%;width:54px;height:16px;margin-left:-27px;border-radius:4px;background:#7a8b91}
+  .hd{display:flex;align-items:center;gap:12px}.hd b{font-size:21px;font-weight:850}.hd small{display:block;font-size:14px;color:#4c6871;font-weight:500}
+  .ring{width:56px;height:56px;margin-inline-start:auto;flex:none}
+  .it{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:650;border-top:1px solid #dfe9ec;padding:4px 0;margin-top:6px}.it img,.it .emo{width:64px;height:58px;object-fit:contain;font-size:38px;flex:none}.it i{font-style:normal;margin-inline-start:auto;font-size:26px;font-weight:300}.it.x i{font-weight:850;color:#c2410c}
+  .nt{background:#ffedd0;border-radius:10px;padding:9px 12px;margin-top:8px;font-weight:600;font-size:16px}
+  .ac{display:flex;gap:8px;margin-top:10px}.ac button{flex:1;line-height:1.35;min-height:54px;border-radius:12px;font-weight:750;font-size:17px;background:#12303a;color:#fff}.ac .fire{background:#c2410c}.ac .done{background:#0f7a55}.ac .bot{background:#1583ab}.ac .no{flex:0 0 54px;background:#e6eef0;color:#7a2a1c;font-size:20px}
+  .none{color:#9cc3ca;padding:26px 6px;line-height:1.7}
+  aside{position:sticky;top:14px;display:grid;gap:12px}#map{aspect-ratio:1}
+  #say{font-size:20px;font-weight:700;line-height:1.5;min-height:60px}
+  aside button{min-height:54px;border-radius:12px;font-weight:750;font-size:17px;background:#1583ab;color:#fff}aside .stop{background:#c62f22}
+  @media (max-width:1000px){main{grid-template-columns:1fr}aside{position:static;grid-template-columns:180px 1fr 1fr;align-items:center}#map{grid-row:span 2}#say{grid-column:span 2;min-height:0}}
+  @media (max-width:720px){#rail{grid-template-columns:1fr}.lane{min-height:0}aside{order:-1;grid-template-columns:130px 1fr 1fr}#say{font-size:17px}}
+</style>
+</head>
+<body>
+<header><h1>المطبخ</h1><span id="net" hidden>الشبكة مقطوعة، عم ترجع</span><button id="snd">🔔 شغّل الصوت</button><span id="clock" class="num"></span></header>
+<main>
+  <div id="rail"><section class="lane" data-s="new"></section><section class="lane hot" data-s="preparing"></section><section class="lane" data-s="ready"></section></div>
+  <aside><div id="map"></div><div id="say"></div><button id="call">📣 نادي الروبوت</button><button id="stop" class="stop">وقّف الروبوت</button></aside>
+</main>
+<script src="/static/common.js"></script><script src="/static/dishes.js"></script><script src="/static/room.js"></script>
+<script>
+let orders = [], menu = {}, atKitchen = false, ac = null, R = null;
+const LANE = { new: ['طلبات جديدة', 'ما في طلبات جديدة. أول ما حدا يطلب بيرن الجرس هون.'], preparing: ['عالنار', 'اضغطوا «بلّشنا» على طلب جديد وبينتقل لهون.'], ready: ['جاهز للتوصيل', 'الطلب الجاهز بيستنى الروبوت هون.'] };
+const bell = () => { if (!ac) return; [0, .16, .32, .9, 1.06].forEach((d, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + d; o.type = 'sine'; o.frequency.value = i % 2 ? 1568 : 2093; g.gain.setValueAtTime(.28, t); g.gain.exponentialRampToValueAtTime(.0001, t + .5); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .5); }); };
+document.getElementById('snd').onclick = (e) => { ac = ac ? (ac.close(), null) : new AudioContext(); e.target.classList.toggle('on', !!ac); e.target.textContent = ac ? '🔔 الصوت شغّال' : '🔔 شغّل الصوت'; bell(); };
+function ring(o) {                                                     // full circle = 15 minutes
+  const m = Math.max(0, (Date.now() - new Date(o.created_at)) / 60000), k = Math.min(1, m / 15), c = m > 15 ? '#c62f22' : m > 9 ? '#e07b12' : '#0f7a55';
+  return `<svg class="ring" viewBox="0 0 56 56"><circle cx="28" cy="28" r="24" fill="none" stroke="#e1eaec" stroke-width="6"/><circle cx="28" cy="28" r="24" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="${(k * 100).toFixed(1)} 100" transform="rotate(-90 28 28)"/><text x="28" y="34" text-anchor="middle" font-size="17" font-weight="750" fill="${c}">${m < 1 ? '<1' : Math.floor(m)}</text></svg>`;
+}
+const ticket = (o) => `<article class="tk" style="view-transition-name:o${o.id}"><div class="hd"><div><b>${o.table_no ? 'طاولة ' + o.table_no : 'بلا طاولة'}</b><small>طلب رقم <span class="num">${o.id}</span></small></div>${ring(o)}</div>
+  ${o.items.map((i) => `<div class="it ${i.qty > 1 ? 'x' : ''}">${dishPic(i.name, i.emoji)}<span>${esc(menu[i.item_id]?.name_ar || i.name)}</span><i class="num">${i.qty}</i></div>`).join('')}
+  ${o.note && !/Gemini|🎤/.test(o.note) ? `<div class="nt">${esc(o.note)}</div>` : ''}
+  <div class="ac">${o.status === 'new' ? `<button class="fire" data-s="preparing" data-id="${o.id}">بلّشنا</button><button class="no" data-s="cancelled" data-id="${o.id}" aria-label="إلغاء الطلب">✕</button>`
+    : o.status === 'preparing' ? `<button class="done" data-s="ready" data-id="${o.id}">صار جاهز</button>`
+    : (o.table_no >= 1 && o.table_no <= TABLES ? `<button class="bot" data-job="${atKitchen ? 'loaded' : 'call'}" data-t="${o.table_no}" data-id="${o.id}">${atKitchen ? '🤖 انطلق' : '🤖 نادي الروبوت'}</button>` : '') + `<button data-s="served" data-id="${o.id}">انخدم</button>`}</div></article>`;
+function paint(anim) {
+  const go = () => { document.querySelectorAll('.lane').forEach((l) => { const s = l.dataset.s, x = orders.filter((o) => o.status === s); l.innerHTML = `<h2>${LANE[s][0]}<b class="num">${x.length}</b></h2>` + (x.map(ticket).join('') || `<div class="none">${LANE[s][1]}</div>`); }); R?.plates(Object.fromEntries(orders.filter((o) => o.table_no).map((o) => ['table' + o.table_no, orders.filter((z) => z.table_no === o.table_no).length]))); };
+  if (!anim || !document.startViewTransition || document.hidden) return go();
+  const v = document.startViewTransition(go); v.ready.catch(() => {}); v.finished.catch(() => {});
+}
+const load = async (anim) => { orders = await api('/api/orders?active=1'); paint(anim); };
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try {
+    if (b.dataset.s) { if (b.dataset.s === 'cancelled' && !confirm('إلغاء الطلب رقم ' + b.dataset.id + '؟')) return; await api(`/api/orders/${b.dataset.id}/status`, { status: b.dataset.s }); }
+    if (b.dataset.job) { await api('/api/robot/job', { action: b.dataset.job, table: +b.dataset.t, order_id: +b.dataset.id }); toast(b.dataset.job === 'call' ? 'الروبوت جاي عالمطبخ' : 'انطلق على طاولة ' + b.dataset.t); }
+    if (b.id === 'call') { await api('/api/robot/job', { action: 'call' }); toast('الروبوت جاي عالمطبخ'); }
+    if (b.id === 'stop') { await api('/api/robot/stop', {}); toast('وقف الروبوت'); }
+  } catch (_) { toast('ما مشي الحال، تأكدوا من الشبكة وجربوا مرة تانية'); }
+});
+(async () => {
+  await loadConfig(); (await api('/api/menu')).forEach((m) => { menu[m.id] = m; });
+  R = Room.mount(document.getElementById('map'), { dark: true, onGo: async (k, n) => { try { await api('/api/robot/goto', { target: k }); toast('الروبوت رايح ' + Room.to(n)); } catch (_) {} } });
+  await load(); setInterval(() => paint(), 20000);
+  const clock = () => { document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }; clock(); setInterval(clock, 5000);
+  setInterval(async () => { try { const r = await api('/api/robot'); R.update(r); document.getElementById('say').textContent = Room.say(r); } catch (_) {} }, 400);
+  setInterval(async () => { try { const v = (await api('/api/voice')).state === 'at_kitchen'; if (v !== atKitchen) { atKitchen = v; paint(true); if (v) bell(); } } catch (_) {} }, 1200);
+  live((t, d) => { if (t === 'order_new') { bell(); toast(`طلب جديد من طاولة ${d.table_no}`); load(true); } if (t === 'order_update') load(true); }, (ok) => { document.getElementById('net').hidden = ok; if (ok) load(); });
+})();
+</script>
+</body>
+</html>

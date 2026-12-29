@@ -1,0 +1,14 @@
+/* shared by the menu, the kitchen and the manager page */
+@font-face{font-family:Alex;src:url(/static/fonts/alexandria-arabic-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Alex;src:url(/static/fonts/alexandria-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0000-024F,U+2000-200B,U+2010-206F,U+20A0-20CF}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Alex,system-ui,"Noto Sans Arabic",sans-serif;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #7beaff;outline-offset:3px}
+.num{font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+.toast{position:fixed;inset-inline:0;bottom:22px;margin:auto;width:max-content;max-width:88vw;background:#06202e;color:#fff;padding:13px 22px;border-radius:12px;font-weight:600;opacity:0;transform:translateY(16px);transition:.25s;pointer-events:none;z-index:90}
+.toast.show{opacity:1;transform:none}
+.emo{display:grid;place-items:center;line-height:1}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
